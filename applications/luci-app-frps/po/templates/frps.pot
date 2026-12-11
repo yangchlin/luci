@@ -143,16 +143,16 @@ msgstr ""
 msgid "Enable Prometheus"
 msgstr ""
 
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:102
+msgid "Enable service"
+msgstr ""
+
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:490
 msgid "Enable TCP stream multiplexing. This setting must match frpc."
 msgstr ""
 
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:463
 msgid "Enable pprof"
-msgstr ""
-
-#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:102
-msgid "Enable service"
 msgstr ""
 
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:412
@@ -459,6 +459,10 @@ msgstr ""
 msgid "Respawn when crashed"
 msgstr ""
 
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1028
+msgid "Restart"
+msgstr ""
+
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:222
 msgid "Response header timeout for vhost HTTP server, in seconds."
 msgstr ""
@@ -515,9 +519,17 @@ msgstr ""
 msgid "Skip checking whether the OIDC token is expired."
 msgstr ""
 
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1020
+msgid "Start"
+msgstr ""
+
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1003
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1014
 msgid "Startup Settings"
+msgstr ""
+
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1024
+msgid "Stop"
 msgstr ""
 
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:233

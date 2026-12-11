@@ -874,6 +874,10 @@ msgstr ""
 msgid "Respawn when crashed"
 msgstr ""
 
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js
+msgid "Restart"
+msgstr ""
+
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:742
 msgid "Response headers"
 msgstr ""
@@ -982,6 +986,14 @@ msgstr ""
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:1442
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:1452
 msgid "Startup Settings"
+msgstr ""
+
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js
+msgid "Start"
+msgstr ""
+
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js
+msgid "Stop"
 msgstr ""
 
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:968

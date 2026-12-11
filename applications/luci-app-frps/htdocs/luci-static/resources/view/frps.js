@@ -2,6 +2,9 @@
 'require view';
 'require form';
 'require rpc';
+'require fs';
+'require ui';
+'require uci';
 'require tools.widgets as widgets';
 
 /*
@@ -939,6 +942,12 @@ const callServiceList = rpc.declare({
 	expect: { '': {} }
 });
 
+const callUciCommit = rpc.declare({
+	object: 'uci',
+	method: 'commit',
+	params: [ 'config' ]
+});
+
 function getServiceStatus() {
 	return L.resolveDefault(callServiceList('frps'), {}).then(function (res) {
 		const instances = res.frps && res.frps.instances;
@@ -964,8 +973,55 @@ function renderStatus(isRunning) {
 }
 
 return view.extend({
+	handleServiceAction(ev, action) {
+		const want_enabled = (action === 'stop') ? '0' : '1';
+
+		return uci.load('frps').then(function () {
+			const sections = uci.sections('frps', 'init');
+			const sid = sections.length ? sections[0]['.name'] : null;
+
+			if (!sid || uci.get('frps', sid, 'enabled') === want_enabled)
+				return null;
+
+			uci.set('frps', sid, 'enabled', want_enabled);
+
+			return uci.save().then(function () {
+				return uci.apply();
+			}).then(function () {
+				const box = document.getElementById('cbid.frps.' + sid + '.enabled');
+
+				if (box)
+					box.checked = (want_enabled === '1');
+			});
+		}).then(function () {
+			return fs.exec('/etc/init.d/frps', [ action ]);
+		}).then(function () {
+			return new Promise(function (resolve) {
+				window.setTimeout(resolve, 1200);
+			});
+		}).then(function () {
+			return L.resolveDefault(getServiceStatus()).then(function (res) {
+				const el = document.getElementById('service_status');
+
+				if (el)
+					el.innerHTML = renderStatus(res);
+			});
+		});
+	},
+
+	handleSaveApply(ev, mode) {
+		return this.handleSave(ev).then(function () {
+			return callUciCommit('frps').catch(function () {});
+		}).then(function () {
+			return fs.exec('/etc/init.d/frps', [ 'restart' ]).catch(function () {});
+		}).then(function () {
+			return ui.changes.apply(mode == '0');
+		});
+	},
+
 	render() {
 		let m, s, o;
+		const self = this;
 
 		m = new form.Map('frps', _('frp Server'));
 		guardUciDeleteNotFound(m.data, 'frps');
@@ -984,7 +1040,21 @@ return view.extend({
 
 			return E('div', {},
 				E('fieldset', { class: 'cbi-section' }, [
-					E('p', { id: 'service_status' }, _('Collecting data ...'))
+					E('p', { id: 'service_status' }, _('Collecting data ...')),
+					E('div', { style: 'display:flex;gap:.5em;flex-wrap:wrap;margin-top:.75em' }, [
+						E('button', {
+							class: 'cbi-button cbi-button-apply',
+							click: ui.createHandlerFn(self, 'handleServiceAction', 'start')
+						}, [ _('Start') ]),
+						E('button', {
+							class: 'cbi-button cbi-button-reset',
+							click: ui.createHandlerFn(self, 'handleServiceAction', 'stop')
+						}, [ _('Stop') ]),
+						E('button', {
+							class: 'cbi-button',
+							click: ui.createHandlerFn(self, 'handleServiceAction', 'restart')
+						}, [ _('Restart') ])
+					])
 				])
 			);
 		};

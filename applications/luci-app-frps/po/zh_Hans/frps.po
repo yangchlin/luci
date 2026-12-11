@@ -161,6 +161,10 @@ msgstr ""
 msgid "Enable Prometheus"
 msgstr "启用 Prometheus"
 
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:102
+msgid "Enable service"
+msgstr "启用服务"
+
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:480
 msgid "Enable TCP stream multiplexing. This setting must match frpc."
 msgstr "启用 TCP 流多路复用。此设置必须与 frpc 一致。"
@@ -481,6 +485,10 @@ msgstr "运行中"
 msgid "Respawn when crashed"
 msgstr "崩溃时重启"
 
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1028
+msgid "Restart"
+msgstr "重启"
+
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:212
 msgid "Response header timeout for vhost HTTP server, in seconds."
 msgstr "虚拟主机 HTTP 服务器响应头超时时间，单位为秒。"
@@ -537,10 +545,18 @@ msgstr "跳过检查 OIDC 令牌颁发者是否匹配配置的颁发者。"
 msgid "Skip checking whether the OIDC token is expired."
 msgstr "跳过检查 OIDC 令牌是否过期。"
 
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1020
+msgid "Start"
+msgstr "启动"
+
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:985
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:996
 msgid "Startup Settings"
 msgstr "启动设置"
+
+#: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:1024
+msgid "Stop"
+msgstr "停止"
 
 #: applications/luci-app-frps/htdocs/luci-static/resources/view/frps.js:223
 msgid "Subdomain host"

@@ -4,7 +4,9 @@
 		"read": {
 			"file": {
 				"/etc/group": [ "read" ],
-				"/etc/passwd": [ "read" ]
+				"/etc/passwd": [ "read" ],
+				"/etc/init.d/frpc": [ "exec" ],
+				"/etc/init.d/frpc *": [ "exec" ]
 			},
 			"ubus": {
 				"service": [ "list" ]

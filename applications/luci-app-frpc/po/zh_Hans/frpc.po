@@ -343,6 +343,10 @@ msgstr "启用或禁用此代理。"
 msgid "Enable pprof"
 msgstr "启用 pprof"
 
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:132
+msgid "Enable service"
+msgstr "启用服务"
+
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:417
 msgid "Enable web HTTPS"
 msgstr "启用 Web HTTPS"
@@ -893,6 +897,10 @@ msgstr "请求头"
 msgid "Respawn when crashed"
 msgstr "崩溃时重启"
 
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js
+msgid "Restart"
+msgstr "重启"
+
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:732
 msgid "Response headers"
 msgstr "响应头"
@@ -1002,6 +1010,14 @@ msgstr "启动代理 / 访问者"
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:1442
 msgid "Startup Settings"
 msgstr "启动设置"
+
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js
+msgid "Start"
+msgstr "启动"
+
+#: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js
+msgid "Stop"
+msgstr "停止"
 
 #: applications/luci-app-frpc/htdocs/luci-static/resources/view/frpc.js:958
 msgid "Static file local path"
