@@ -118,9 +118,9 @@ msgid ""
 "\"Info\", \"Notice\", \"Warning\", \"Error\", \"Critical\", \"Alert\" and "
 "\"Emergency\"."
 msgstr ""
-"LogLevel especifica el nivel de registro mínimo. Los valores válidos son "
-"«Depuración», «Información», «Aviso», «Advertencia», «Error», «Crítico», "
-"«Alerta» y «Emergencia»."
+"LogLevel especifica el nivel de registro mínimo. Los valores válidos son «"
+"Depuración», «Información», «Aviso», «Advertencia», «Error», «Crítico», «"
+"Alerta» y «Emergencia»."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:32
 msgid "NOT RUNNING"
@@ -148,8 +148,8 @@ msgid ""
 "ProxyType specifies the type of this proxy. Valid values include \"tcp\", "
 "\"http\", \"https\"."
 msgstr ""
-"ProxyType especifica el tipo de este proxy. Los valores válidos incluyen "
-"«tcp», «http», «https»."
+"ProxyType especifica el tipo de este proxy. Los valores válidos incluyen «tcp"
+"», «http», «https»."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:30
 msgid "RUNNING"

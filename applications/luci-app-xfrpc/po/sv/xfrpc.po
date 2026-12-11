@@ -119,8 +119,8 @@ msgid ""
 "\"Info\", \"Notice\", \"Warning\", \"Error\", \"Critical\", \"Alert\" and "
 "\"Emergency\"."
 msgstr ""
-"LogLevel anger den lägsta loggnivån. Giltiga värden är ”Debug”, ”Info”, "
-"”Notice”, ”Warning”, ”Error”, ”Critical”, ”Alert” och ”Emergency”."
+"LogLevel anger den lägsta loggnivån. Giltiga värden är ”Debug”, ”Info”, ”"
+"Notice”, ”Warning”, ”Error”, ”Critical”, ”Alert” och ”Emergency”."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:32
 msgid "NOT RUNNING"
@@ -178,8 +178,7 @@ msgstr "Serverport"
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:75
 msgid "Server port specifies the port to connect to the server on."
-msgstr ""
-"Serverport anger porten som ska användas för anslutningen till servern."
+msgstr "Serverport anger porten som ska användas för anslutningen till servern."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:67
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:85

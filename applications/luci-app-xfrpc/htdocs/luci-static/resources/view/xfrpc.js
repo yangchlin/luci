@@ -2,8 +2,9 @@
 'require view';
 'require ui';
 'require form';
+'require fs';
+'require uci';
 'require rpc';
-'require tools.widgets as widgets';
 
 const callServiceList = rpc.declare({
 	object: 'service',
@@ -12,156 +13,389 @@ const callServiceList = rpc.declare({
 	expect: { '': {} }
 });
 
+const callUciCommit = rpc.declare({
+	object: 'uci',
+	method: 'commit',
+	params: [ 'config' ]
+});
+
+const LOG_LEVELS = [
+	[ '8', 'Debug' ],
+	[ '7', 'Info' ],
+	[ '6', 'Notice' ],
+	[ '5', 'Warning' ],
+	[ '4', 'Error' ],
+	[ '3', 'Critical' ],
+	[ '2', 'Alert' ],
+	[ '1', 'Emergency' ]
+];
+
+const PROTOCOLS = [ 'tcp', 'quic', 'websocket', 'wss' ];
+const WIRE_PROTOCOLS = [ 'v1', 'v2' ];
+const AUTH_METHODS = [ 'token', 'oidc' ];
+const TCP_PLUGINS = [ '', 'https2http' ];
+
 function getServiceStatus() {
 	return L.resolveDefault(callServiceList('xfrpc'), {}).then(function (res) {
-		var isRunning = false;
-		try {
-			isRunning = res['xfrpc']['instances']['instance1']['running'];
-		} catch (e) { }
-		return isRunning;
+		const instances = res.xfrpc && res.xfrpc.instances;
+
+		if (!instances)
+			return false;
+
+		for (const name in instances)
+			if (instances[name] && instances[name].running)
+				return true;
+
+		return false;
 	});
 }
 
 function renderStatus(isRunning) {
-	var renderHTML = "";
-	var spanTemp = '<em><span style="color:%s"><strong>%s %s</strong></span></em>';
+	return String.format('<em><span style="color:%s"><strong>%s %s</strong></span></em>',
+		isRunning ? 'green' : 'red', _('x-frp Client'),
+		isRunning ? _('RUNNING') : _('NOT RUNNING'));
+}
 
-	if (isRunning) {
-		renderHTML += String.format(spanTemp, 'green', _("x-frp Client "), _("RUNNING"));
-	} else {
-		renderHTML += String.format(spanTemp, 'red', _("x-frp Client "), _("NOT RUNNING"));
+function reportActionError(err) {
+	const message = (err && (err.message || err.toString())) || 'unknown error';
+
+	ui.addNotification(null, E('p', {}, message), 'error');
+}
+
+function validateRequired(section_id, value) {
+	return (value != null && String(value).trim() !== '') || _('This field is required.');
+}
+
+function validateDomains(section_id, value) {
+	const other = (this.option === 'custom_domains') ? 'subdomain' : 'custom_domains';
+	const el = document.getElementById('cbid.xfrpc.' + section_id + '.' + other);
+	const other_val = el ? String(el.value || '').trim() : '';
+	const this_val = (value != null) ? String(value).trim() : '';
+
+	if (this_val && other_val)
+		return _('Custom domains and subdomain cannot be set at the same time.');
+
+	if (!this_val && !other_val)
+		return _('Either custom domains or subdomain must be set.');
+
+	return true;
+}
+
+function addGrid(m, type, title, addtitle, fields) {
+	const s = m.section(form.GridSection, type, title);
+
+	s.addremove = true;
+	s.sortable = false;
+	s.nodescriptions = true;
+	s.addbtntitle = addtitle;
+
+	const flag = s.option(form.Flag, 'enabled', _('Enabled'));
+	flag.default = '1';
+	flag.rmempty = false;
+
+	for (let i = 0; i < fields.length; i++) {
+		const field = fields[i];
+		let opt;
+
+		if (field.flag) {
+			opt = s.option(form.Flag, field.name, _(field.title));
+			opt.default = '0';
+		}
+		else if (field.list) {
+			opt = s.option(form.ListValue, field.name, _(field.title));
+			opt.default = field.default || '';
+
+			for (let j = 0; j < field.list.length; j++) {
+				const value = field.list[j];
+				opt.value(value, (value === '') ? _('None') : value);
+			}
+		}
+		else {
+			opt = s.option(form.Value, field.name, _(field.title));
+
+			if (field.datatype)
+				opt.datatype = field.datatype;
+
+			if (field.placeholder)
+				opt.placeholder = field.placeholder;
+
+			if (field.validate)
+				opt.validate = field.validate;
+			else if (field.required)
+				opt.validate = validateRequired;
+		}
+
+		if (field.depends)
+			opt.depends(field.depends[0], field.depends[1]);
 	}
 
-	return renderHTML;
+	return s;
 }
 
 return view.extend({
-	render: function() {
-		let m, s, o;
+	handleServiceAction(ev, action) {
+		const want_enabled = (action === 'stop') ? '0' : '1';
 
-		m = new form.Map('xfrpc', _('xfrpc'));
-		m.description = _("xfrpc is a c language frp client for frps.");
+		return uci.load('xfrpc').then(function () {
+			if (uci.get('xfrpc', 'common', 'enabled') === want_enabled)
+				return null;
+
+			uci.set('xfrpc', 'common', 'enabled', want_enabled);
+
+			return uci.save().then(function () {
+				return uci.apply();
+			}).then(function () {
+				const box = document.getElementById('cbid.xfrpc.common.enabled');
+
+				if (box)
+					box.checked = (want_enabled === '1');
+			});
+		}).then(function () {
+			return fs.exec('/etc/init.d/xfrpc', [ action ]);
+		}).then(function () {
+			return new Promise(function (resolve) {
+				window.setTimeout(resolve, 1200);
+			});
+		}).then(function () {
+			return L.resolveDefault(getServiceStatus()).then(function (res) {
+				const el = document.getElementById('service_status');
+
+				if (el)
+					el.innerHTML = renderStatus(res);
+			});
+		}).catch(reportActionError);
+	},
+
+	handleSaveApply(ev, mode) {
+		return this.handleSave(ev).then(function () {
+			return callUciCommit('xfrpc').catch(function () {});
+		}).then(function () {
+			return fs.exec('/etc/init.d/xfrpc', [ 'restart' ]).catch(reportActionError);
+		}).then(function () {
+			return ui.changes.apply(mode == '0');
+		});
+	},
+
+	render() {
+		let m, s, o;
+		const self = this;
+
+		m = new form.Map('xfrpc', _('xfrpc'), _('xfrpc is a c language frp client for frps.'));
 
 		s = m.section(form.NamedSection, '_status');
 		s.anonymous = true;
-		s.render = function (section_id) {
+		s.render = function () {
 			L.Poll.add(function () {
-				return L.resolveDefault(getServiceStatus()).then(function(res) {
-					var view = document.getElementById("service_status");
-					view.innerHTML = renderStatus(res);
+				return L.resolveDefault(getServiceStatus()).then(function (res) {
+					const el = document.getElementById('service_status');
+
+					if (el)
+						el.innerHTML = renderStatus(res);
 				});
 			});
 
-			return E('div', { class: 'cbi-map' },
-				E('fieldset', { class: 'cbi-section'}, [
-					E('p', { id: 'service_status' },
-						_('Collecting data ...'))
+			return E('div', { class: 'cbi-section' }, [
+				E('p', { id: 'service_status' }, _('Collecting data ...')),
+				E('div', { style: 'display:flex;gap:.5em;flex-wrap:wrap;margin-top:.75em' }, [
+					E('button', {
+						class: 'cbi-button cbi-button-apply',
+						click: ui.createHandlerFn(self, 'handleServiceAction', 'start')
+					}, [ _('Start') ]),
+					E('button', {
+						class: 'cbi-button cbi-button-reset',
+						click: ui.createHandlerFn(self, 'handleServiceAction', 'stop')
+					}, [ _('Stop') ]),
+					E('button', {
+						class: 'cbi-button',
+						click: ui.createHandlerFn(self, 'handleServiceAction', 'restart')
+					}, [ _('Restart') ])
 				])
-			);
-		}
+			]);
+		};
 
-		s = m.section(form.NamedSection, 'common', 'xfrpc');
-		s.dynamic = true;
-
-		s.tab('common', _('Common Settings'));
-		s.tab('init', _('Startup Settings'));
-
-		o = s.taboption('common', form.Value, 'server_addr', _('Server address'), 
-			'%s <br /> %s'.format(_('Server address specifies the address of the server to connect to.'), 
-			_('By default, this value is "0.0.0.0".')));
-		o.datatype = 'host';
-
-		o = s.taboption('common', form.Value, 'server_port', _('Server port'), 
-			'%s <br /> %s'.format(_('Server port specifies the port to connect to the server on.'),
-			_('By default, this value is 7000.')));
-		o.datatype = 'port';
-
-		o = s.taboption('common', form.Value, 'token', _('Token'),
-			'%s <br /> %s'.format(_('Token specifies the authorization token used to create keys to be \
-			sent to the server. The server must have a matching token for authorization to succeed.'), 
-			_('By default, this value is "".')));
-
-		o = s.taboption('init', form.SectionValue, 'init', form.TypedSection, 
-			'xfrp', _('Startup Settings'));
-		s = o.subsection;
-		s.anonymous = true;
-		s.dynamic = true;
-
-		o = s.option(form.Flag, 'disabled', _('Disabled xfrpc service'));
-		o.datatype = 'bool';
-		o.optional = true;
-
-		o = s.option(form.ListValue, 'loglevel', _('Log level'), 
-			'%s <br /> %s'.format(_('LogLevel specifies the minimum log level. Valid values are "Debug", "Info", \
-			"Notice", "Warning", "Error", "Critical", "Alert" and "Emergency".'),
-			_('By default, this value is "Info".')));
-		o.value(8, _('Debug'))
-		o.value(7, _('Info'))
-		o.value(6, _('Notice'))
-		o.value(5, _('Warning'))
-		o.value(4, _('Error'))
-		o.value(3, _('Critical'))
-		o.value(2, _('Alert'))
-		o.value(1, _('Emergency'))
-
-		s = m.section(form.GridSection, 'xfrpc', _('Proxy Settings'));
-		s.addremove = true;
-		s.filter = function(s) { return s !== 'common'; };
-		s.renderSectionAdd = function(extra_class) {
-			var el = form.GridSection.prototype.renderSectionAdd.apply(this, arguments),
-				nameEl = el.querySelector('.cbi-section-create-name');
-			ui.addValidator(nameEl, 'uciname', true, function(v) {
-				if (v === 'common') return _('Name can not be "common"');
-				return true;
-			}, 'blur', 'keyup');
-			return el;
-		}
+		s = m.section(form.NamedSection, 'common', 'xfrpc', _('Common Settings'));
 
 		s.tab('general', _('General Settings'));
-		s.tab('http', _('HTTP Settings'));
+		s.tab('transport', _('Transport Settings'));
+		s.tab('auth', _('Authentication'));
 
-		s.option(form.Value, 'type', _('Proxy type'));
-		s.option(form.Value, 'local_ip', _('Local IP'));
-		s.option(form.Value, 'local_port', _('Local port'));
+		o = s.taboption('general', form.Flag, 'enabled', _('Enabled'));
+		o.default = '0';
+		o.rmempty = false;
 
-		o = s.taboption('general', form.ListValue, 'type', _('Proxy type'), 
-			'%s <br /> %s'.format(_('ProxyType specifies the type of this proxy. Valid values include "tcp", "http", "https".'),
-			_('By default, this value is "tcp".')));
-		o.value('tcp');
-		o.value('http');
-		o.value('https');
-		o.modalonly = true;
+		o = s.taboption('general', form.ListValue, 'loglevel', _('Log level'));
+		o.default = '7';
 
-		o = s.taboption('general', form.Value, 'local_ip', _('Local IP'),  
-			_('LocalIp specifies the IP address or host name to proxy to.'));
-		o.modalonly = true;
-		o.datatype = 'ip4addr';
-			
-		o = s.taboption('general', form.Value, 'local_port', _('Local port'), 
-			_('LocalPort specifies the port to proxy to.'));
-		o.modalonly = true;
+		for (let i = 0; i < LOG_LEVELS.length; i++)
+			o.value(LOG_LEVELS[i][0], _(LOG_LEVELS[i][1]));
+
+		o = s.taboption('general', form.Value, 'server_addr', _('Server address'),
+			_('Server address specifies the address of the server to connect to.'));
+		o.datatype = 'host';
+		o.validate = validateRequired;
+
+		o = s.taboption('general', form.Value, 'server_port', _('Server port'),
+			_('Server port specifies the port to connect to the server on.'));
 		o.datatype = 'port';
+		o.placeholder = '7000';
 
-		// TCP
-		o = s.taboption('general', form.Value, 'remote_port', _('Remote port'), 
-			_('If remote_port is 0, frps will assign a random port for you'));
-		o.depends.apply(o, [{type: 'tcp'}]);
+		o = s.taboption('transport', form.ListValue, 'protocol', _('Protocol'),
+			_('Transport protocol used to connect to the server.'));
+		o.default = 'tcp';
 		o.optional = true;
-		o.modalonly = true;
-		o.datatype = 'port';
 
-		// HTTP and HTTPS
-		o = s.taboption('http', form.Value, 'custom_domains', _('Custom domains'));
-		o.depends.apply(o, [{type: 'http'}]);
-		o.depends.apply(o, [{type: 'https'}]);
-		o.optional = true;
-		o.modalonly = true;
+		for (let i = 0; i < PROTOCOLS.length; i++)
+			o.value(PROTOCOLS[i], PROTOCOLS[i]);
 
-		o = s.taboption('http', form.Value, 'subdomain', _('Subdomain'));
-		o.depends.apply(o, [{type: 'http'}]);
-		o.depends.apply(o, [{type: 'https'}]);
+		o = s.taboption('transport', form.ListValue, 'wire_protocol', _('Wire protocol'),
+			_('FRP wire protocol version, v2 requires frps 0.69 or newer.'));
+		o.default = 'v1';
 		o.optional = true;
-		o.modalonly = true;
+
+		for (let i = 0; i < WIRE_PROTOCOLS.length; i++)
+			o.value(WIRE_PROTOCOLS[i], WIRE_PROTOCOLS[i]);
+
+		o = s.taboption('transport', form.Flag, 'tls_enable', _('Enable TLS'),
+			_('Enable TLS for the connection to the server.'));
+		o.default = '0';
+
+		o = s.taboption('transport', form.Value, 'tls_cert_file', _('TLS certificate file'));
+		o.placeholder = '/etc/xfrpc-client.crt';
+		o.depends('tls_enable', '1');
+
+		o = s.taboption('transport', form.Value, 'tls_key_file', _('TLS key file'));
+		o.placeholder = '/etc/xfrpc-client.key';
+		o.depends('tls_enable', '1');
+
+		o = s.taboption('transport', form.Value, 'tls_trusted_ca_file', _('TLS CA file'));
+		o.placeholder = '/etc/xfrpc-ca.crt';
+		o.depends('tls_enable', '1');
+
+		o = s.taboption('transport', form.Value, 'tls_server_name', _('TLS server name'));
+		o.placeholder = 'example.com';
+		o.depends('tls_enable', '1');
+
+		o = s.taboption('auth', form.ListValue, 'auth_method', _('Authentication method'));
+		o.default = 'token';
+
+		for (let i = 0; i < AUTH_METHODS.length; i++)
+			o.value(AUTH_METHODS[i], AUTH_METHODS[i]);
+
+		o = s.taboption('auth', form.Value, 'token', _('Token'),
+			_('Token specifies the authorization token used to create keys to be sent to the server. The server must have a matching token for authorization to succeed.'));
+		o.password = true;
+		o.depends('auth_method', 'token');
+
+		o = s.taboption('auth', form.Value, 'oidc_client_id', _('OIDC client ID'));
+		o.depends('auth_method', 'oidc');
+
+		o = s.taboption('auth', form.Value, 'oidc_client_secret', _('OIDC client secret'));
+		o.password = true;
+		o.depends('auth_method', 'oidc');
+
+		o = s.taboption('auth', form.Value, 'oidc_audience', _('OIDC audience'));
+		o.depends('auth_method', 'oidc');
+
+		o = s.taboption('auth', form.Value, 'oidc_scope', _('OIDC scope'));
+		o.placeholder = 'openid';
+		o.depends('auth_method', 'oidc');
+
+		o = s.taboption('auth', form.Value, 'oidc_token_endpoint_url', _('OIDC token endpoint URL'));
+		o.datatype = 'url';
+		o.depends('auth_method', 'oidc');
+
+		o = s.taboption('auth', form.Value, 'oidc_trusted_ca_file', _('OIDC trusted CA file'));
+		o.depends('auth_method', 'oidc');
+
+		o = s.taboption('auth', form.Flag, 'oidc_insecure_skip_verify', _('Skip OIDC TLS verify'));
+		o.default = '0';
+		o.depends('auth_method', 'oidc');
+
+		addGrid(m, 'tcp', _('TCP Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'remote_port', title: 'Remote port', datatype: 'port' },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true },
+			{ name: 'plugin', title: 'Plugin', list: TCP_PLUGINS },
+			{ name: 'plugin_crt_path', title: 'Plugin certificate file', depends: [ 'plugin', 'https2http' ] },
+			{ name: 'plugin_key_path', title: 'Plugin key file', depends: [ 'plugin', 'https2http' ] }
+		]);
+
+		addGrid(m, 'udp', _('UDP Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'remote_port', title: 'Remote port', datatype: 'port' },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true }
+		]);
+
+		addGrid(m, 'http', _('HTTP Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'custom_domains', title: 'Custom domains', validate: validateDomains },
+			{ name: 'subdomain', title: 'Subdomain', validate: validateDomains },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true }
+		]);
+
+		addGrid(m, 'https', _('HTTPS Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'custom_domains', title: 'Custom domains', validate: validateDomains },
+			{ name: 'subdomain', title: 'Subdomain', validate: validateDomains },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true }
+		]);
+
+		addGrid(m, 'socks5', _('SOCKS5 Proxy'), _('Add new proxy...'), [
+			{ name: 'remote_port', title: 'Remote port', datatype: 'port', required: true }
+		]);
+
+		addGrid(m, 'stcp', _('STCP Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'secret_key', title: 'Secret key', required: true }
+		]);
+
+		addGrid(m, 'xtcp', _('XTCP Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'secret_key', title: 'Secret key', required: true }
+		]);
+
+		addGrid(m, 'sudp', _('SUDP Proxy'), _('Add new proxy...'), [
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'secret_key', title: 'Secret key', required: true }
+		]);
+
+		addGrid(m, 'stcp_visitor', _('STCP Visitor'), _('Add new visitor...'), [
+			{ name: 'server_name', title: 'Server name', required: true },
+			{ name: 'secret_key', title: 'Secret key', required: true },
+			{ name: 'bind_addr', title: 'Bind address', placeholder: '127.0.0.1' },
+			{ name: 'bind_port', title: 'Bind port', datatype: 'port', required: true },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true }
+		]);
+
+		addGrid(m, 'xtcp_visitor', _('XTCP Visitor'), _('Add new visitor...'), [
+			{ name: 'server_name', title: 'Server name', required: true },
+			{ name: 'secret_key', title: 'Secret key', required: true },
+			{ name: 'bind_addr', title: 'Bind address', placeholder: '127.0.0.1' },
+			{ name: 'bind_port', title: 'Bind port', datatype: 'port', required: true },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true }
+		]);
+
+		addGrid(m, 'sudp_visitor', _('SUDP Visitor'), _('Add new visitor...'), [
+			{ name: 'server_name', title: 'Server name', required: true },
+			{ name: 'secret_key', title: 'Secret key', required: true },
+			{ name: 'bind_addr', title: 'Bind address', placeholder: '127.0.0.1' },
+			{ name: 'bind_port', title: 'Bind port', datatype: 'port', required: true },
+			{ name: 'use_encryption', title: 'Encryption', flag: true },
+			{ name: 'use_compression', title: 'Compression', flag: true }
+		]);
 
 		return m.render();
 	}

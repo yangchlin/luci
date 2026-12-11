@@ -143,8 +143,8 @@ msgid ""
 "ProxyType specifies the type of this proxy. Valid values include \"tcp\", "
 "\"http\", \"https\"."
 msgstr ""
-"Το ProxyType καθορίζει τον τύπο του διαμεσολαβητή. Έγκυρες τιμές είναι οι "
-"«tcp», «http» και «https»."
+"Το ProxyType καθορίζει τον τύπο του διαμεσολαβητή. Έγκυρες τιμές είναι οι «"
+"tcp», «http» και «https»."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:30
 msgid "RUNNING"

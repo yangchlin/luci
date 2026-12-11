@@ -2,6 +2,10 @@
 	"luci-app-xfrpc": {
 		"description": "Grant access to LuCI app xfrpc",
 		"read": {
+			"file": {
+				"/etc/init.d/xfrpc": [ "exec" ],
+				"/etc/init.d/xfrpc *": [ "exec" ]
+			},
 			"ubus": {
 				"service": [ "list" ]
 			},

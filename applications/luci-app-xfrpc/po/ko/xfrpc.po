@@ -117,8 +117,8 @@ msgid ""
 "\"Emergency\"."
 msgstr ""
 "로그 수준은 최소 로그 수준을 지정합니다. 유효한 값은 \"Debug\", \"Info\", "
-"\"Notice\", \"Warning\", \"Error\", \"Critical\", \"Alert\", \"Emergency\"입"
-"니다."
+"\"Notice\", \"Warning\", \"Error\", \"Critical\", \"Alert\", "
+"\"Emergency\"입니다."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:32
 msgid "NOT RUNNING"
@@ -196,8 +196,8 @@ msgid ""
 "the server. The server must have a matching token for authorization to "
 "succeed."
 msgstr ""
-"토큰은 서버로 전송할 키를 생성하는 데 사용되는 인증 토큰을 지정합니다. 인증"
-"이 성공하려면 서버에 일치하는 토큰이 있어야 합니다."
+"토큰은 서버로 전송할 키를 생성하는 데 사용되는 인증 토큰을 지정합니다. "
+"인증이 성공하려면 서버에 일치하는 토큰이 있어야 합니다."
 
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:101
 msgid "Warning"
