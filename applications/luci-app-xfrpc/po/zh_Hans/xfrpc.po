@@ -206,6 +206,206 @@ msgstr "警告"
 msgid "x-frp Client"
 msgstr "x-frp 客户端"
 
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Add new proxy..."
+msgstr "添加新代理…"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Enabled"
+msgstr "启用"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "HTTP Proxy"
+msgstr "HTTP 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "HTTPS Proxy"
+msgstr "HTTPS 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Restart"
+msgstr "重启"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "SOCKS5 Proxy"
+msgstr "SOCKS5 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Start"
+msgstr "启动"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Stop"
+msgstr "停止"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "TCP Proxy"
+msgstr "TCP 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Compression"
+msgstr "压缩"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Custom domains and subdomain cannot be set at the same time."
+msgstr "自定义域名和子域名不能同时填写。"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Either custom domains or subdomain must be set."
+msgstr "自定义域名和子域名必须填写其中一个。"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Enable TLS"
+msgstr "启用 TLS"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Enable TLS for the connection to the server."
+msgstr "为连接服务器的链路启用 TLS。"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "FRP wire protocol version, v2 requires frps 0.69 or newer."
+msgstr "FRP 线路协议版本，v2 需要 frps 0.69 或更高版本。"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Protocol"
+msgstr "协议"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "TLS CA file"
+msgstr "TLS CA 文件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "TLS certificate file"
+msgstr "TLS 证书文件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "TLS key file"
+msgstr "TLS 私钥文件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "TLS server name"
+msgstr "TLS 服务器名称"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "This field is required."
+msgstr "此项为必填项。"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Transport Settings"
+msgstr "传输设置"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Transport protocol used to connect to the server."
+msgstr "连接服务器使用的传输协议。"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "UDP Proxy"
+msgstr "UDP 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Wire protocol"
+msgstr "线路协议"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Encryption"
+msgstr "加密"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Add new visitor..."
+msgstr "添加新访问端…"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Authentication"
+msgstr "认证"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Authentication method"
+msgstr "认证方式"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Bind address"
+msgstr "绑定地址"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Bind port"
+msgstr "绑定端口"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "None"
+msgstr "无"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "OIDC audience"
+msgstr "OIDC 受众"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "OIDC client ID"
+msgstr "OIDC 客户端 ID"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "OIDC client secret"
+msgstr "OIDC 客户端密钥"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "OIDC scope"
+msgstr "OIDC 范围"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "OIDC token endpoint URL"
+msgstr "OIDC 令牌端点 URL"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "OIDC trusted CA file"
+msgstr "OIDC CA 文件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Plugin"
+msgstr "插件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Plugin certificate file"
+msgstr "插件证书文件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Plugin key file"
+msgstr "插件私钥文件"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "STCP Proxy"
+msgstr "STCP 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "STCP Visitor"
+msgstr "STCP 访问端"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "SUDP Proxy"
+msgstr "SUDP 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "SUDP Visitor"
+msgstr "SUDP 访问端"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Secret key"
+msgstr "密钥"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Server name"
+msgstr "服务端代理名"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "Skip OIDC TLS verify"
+msgstr "跳过 OIDC 服务器证书校验"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "XTCP Proxy"
+msgstr "XTCP 代理"
+
+#: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js
+msgid "XTCP Visitor"
+msgstr "XTCP 访问端"
+
 #: applications/luci-app-xfrpc/htdocs/luci-static/resources/view/xfrpc.js:42
 msgid "xfrpc"
 msgstr "xfrpc"
