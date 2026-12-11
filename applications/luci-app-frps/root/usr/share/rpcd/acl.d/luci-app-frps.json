@@ -4,15 +4,17 @@
 		"read": {
 			"file": {
 				"/etc/group": [ "read" ],
-				"/etc/passwd": [ "read" ]
+				"/etc/passwd": [ "read" ],
+				"/etc/init.d/frps": [ "exec" ],
+				"/etc/init.d/frps *": [ "exec" ]
 			},
 			"ubus": {
 				"service": [ "list" ]
 			},
-			"uci": ["frps"]
+			"uci": [ "frps" ]
 		},
 		"write": {
-			"uci": ["frps"]
+			"uci": [ "frps" ]
 		}
 	}
 }

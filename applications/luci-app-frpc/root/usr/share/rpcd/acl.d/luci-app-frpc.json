@@ -3,16 +3,18 @@
 		"description": "Grant access to LuCI app frpc",
 		"read": {
 			"file": {
-				"/etc/passwd": ["read"],
-				"/etc/group": ["read"]
+				"/etc/group": [ "read" ],
+				"/etc/passwd": [ "read" ],
+				"/etc/init.d/frpc": [ "exec" ],
+				"/etc/init.d/frpc *": [ "exec" ]
 			},
 			"ubus": {
 				"service": [ "list" ]
 			},
-			"uci": ["frpc"]
+			"uci": [ "frpc" ]
 		},
 		"write": {
-			"uci": ["frpc"]
+			"uci": [ "frpc" ]
 		}
 	}
 }
