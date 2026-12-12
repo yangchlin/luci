@@ -2,6 +2,7 @@
 "require form";
 "require view";
 "require tools.widgets as widgets";
+"require fs";
 "require uci";
 
 return view.extend({
@@ -132,19 +133,73 @@ return view.extend({
   // Helper function to open a page (status or player)
   openPage: function (section_id, pageType) {
     var self = this;
+    var pathConfigKey =
+      pageType === "status" ? "status-page-path" : "player-page-path";
     var uciPathKey =
       pageType === "status" ? "status_page_path" : "player_page_path";
     var defaultPath = pageType === "status" ? "/status" : "/player";
 
-    return uci.load("rtp2httpd").then(function () {
-      // Get listen address, token, hostname and page path from UCI config
-      var listenTarget = self.getPrimaryListenTarget(section_id);
-      var port = listenTarget.port;
-      var token = uci.get("rtp2httpd", section_id, "r2h_token");
-      var hostname = uci.get("rtp2httpd", section_id, "hostname");
-      var pagePath = uci.get("rtp2httpd", section_id, uciPathKey) || defaultPath;
-      var appPathPrefix =
-        uci.get("rtp2httpd", section_id, "app_path_prefix") || "";
+    return Promise.all([
+      uci.load("rtp2httpd"),
+      fs.read("/etc/rtp2httpd.conf").catch(function () {
+        return "";
+      }),
+    ]).then(function (results) {
+      var port = "5140"; // default port
+      var token = null;
+      var pagePath = defaultPath;
+      var appPathPrefix = "";
+      var hostname = null;
+      var listenTarget = null;
+      var use_config_file = uci.get("rtp2httpd", section_id, "use_config_file");
+
+      if (use_config_file === "1") {
+        // Parse port, token, hostname and page path from config file content
+        var configContent = results[1];
+        var portMatch = configContent.match(/^\s*\*\s+(\d+)\s*$/m);
+        if (!portMatch) {
+          // Try alternative format: hostname port
+          portMatch = configContent.match(/^\s*[^\s]+\s+(\d+)\s*$/m);
+        }
+        if (portMatch && portMatch[1]) {
+          port = portMatch[1];
+        }
+        // Parse hostname from config file
+        var hostnameMatch = configContent.match(
+          /^\s*hostname\s*=?\s*(.+?)\s*$/m
+        );
+        if (hostnameMatch && hostnameMatch[1]) {
+          hostname = hostnameMatch[1];
+        }
+        // Parse r2h-token from config file
+        var tokenMatch = configContent.match(/^\s*r2h-token\s*=?\s*(.+?)\s*$/m);
+        if (tokenMatch && tokenMatch[1]) {
+          token = tokenMatch[1];
+        }
+        // Parse page path from config file
+        var pagePathRegex = new RegExp(
+          "^\\s*" + pathConfigKey + "\\s*=?\\s*(.+?)\\s*$",
+          "m"
+        );
+        var pagePathMatch = configContent.match(pagePathRegex);
+        if (pagePathMatch && pagePathMatch[1]) {
+          pagePath = pagePathMatch[1];
+        }
+        var appPathPrefixMatch = configContent.match(
+          /^\s*app-path-prefix\s*=?\s*(.+?)\s*$/m
+        );
+        if (appPathPrefixMatch && appPathPrefixMatch[1]) {
+          appPathPrefix = appPathPrefixMatch[1];
+        }
+      } else {
+        // Get listen address, token, hostname and page path from UCI config
+        listenTarget = self.getPrimaryListenTarget(section_id);
+        port = listenTarget.port;
+        token = uci.get("rtp2httpd", section_id, "r2h_token");
+        hostname = uci.get("rtp2httpd", section_id, "hostname");
+        pagePath = uci.get("rtp2httpd", section_id, uciPathKey) || defaultPath;
+        appPathPrefix = uci.get("rtp2httpd", section_id, "app_path_prefix") || "";
+      }
 
       // Ensure pagePath starts with /
       if (pagePath && !pagePath.startsWith("/")) {
@@ -282,7 +337,7 @@ return view.extend({
       )
     );
 
-    s = m.section(form.TypedSection, "instance");
+    s = m.section(form.TypedSection, "rtp2httpd");
     s.anonymous = true;
     s.addremove = true;
 
@@ -293,9 +348,64 @@ return view.extend({
     s.tab("advanced", _("Monitoring & Advanced"));
 
     // ===== TAB 1: Basic Settings =====
-    o = s.taboption("basic", form.Flag, "enabled", _("Enabled"));
-    o.default = "1";
+    o = s.taboption("basic", form.Flag, "disabled", _("Enabled"));
+    o.enabled = "0";
+    o.disabled = "1";
+    o.default = o.enabled;
     o.rmempty = false;
+
+    o = s.taboption(
+      "basic",
+      form.Flag,
+      "respawn",
+      _("Respawn"),
+      _("Auto restart after crash")
+    );
+    o.default = "1";
+
+    // Add "Use Config File" option
+    o = s.taboption(
+      "basic",
+      form.Flag,
+      "use_config_file",
+      _("Use Config File"),
+      _("Use config file instead of individual options")
+    );
+    o.default = "0";
+
+    // Config file editor
+    o = s.taboption(
+      "basic",
+      form.TextValue,
+      "config_file_content",
+      _("Config File Content"),
+      _("Edit the content of /etc/rtp2httpd.conf")
+    );
+    o.rows = 40;
+    o.cols = 80;
+    o.monospace = true;
+    o.depends("use_config_file", "1");
+    o.load = function (section_id) {
+      return fs
+        .read("/etc/rtp2httpd.conf")
+        .then(function (content) {
+          return content || "";
+        })
+        .catch(function () {
+          return "";
+        });
+    };
+    o.write = function (section_id, value) {
+      return fs.write("/etc/rtp2httpd.conf", value || "").then(function () {
+        // Trigger service restart by touching a UCI value
+        return uci.set(
+          "rtp2httpd",
+          section_id,
+          "config_update_time",
+          Date.now().toString()
+        );
+      });
+    };
 
     o = s.taboption(
       "basic",
@@ -308,6 +418,7 @@ return view.extend({
     );
     o.placeholder = "5140";
     o.rmempty = true;
+    o.depends("use_config_file", "0");
     o.cfgvalue = function (section_id) {
       var values = self.getListenValues(section_id);
       var port;
@@ -350,51 +461,25 @@ return view.extend({
     };
 
     o = s.taboption("basic", form.ListValue, "verbose", _("Logging level"));
-    o.value("0", _("Fatal"));
-    o.value("1", _("Error"));
-    o.value("2", _("Warn"));
-    o.value("3", _("Info"));
-    o.value("4", _("Debug"));
+    o.value("0", "Fatal");
+    o.value("1", "Error");
+    o.value("2", "Warn");
+    o.value("3", "Info");
+    o.value("4", "Debug");
     o.default = "1";
+    o.depends("use_config_file", "0");
 
     // ===== TAB 2: Network & Performance =====
-    // UI-only toggle: the init script applies whichever upstream_interface_*
-    // options are set, so this switch is never written to the UCI config.
+    // Add "Advanced Interface Settings" option
     o = s.taboption(
       "network",
       form.Flag,
-      "_advanced_interface_settings",
+      "advanced_interface_settings",
       _("Advanced Interface Settings"),
       _("Configure separate interfaces for multicast, FCC and RTSP")
     );
     o.default = "0";
-    o.cfgvalue = function (section_id) {
-      var options = [
-        "upstream_interface_multicast",
-        "upstream_interface_fcc",
-        "upstream_interface_rtsp",
-        "upstream_interface_http",
-      ];
-
-      for (var i = 0; i < options.length; i++) {
-        if (uci.get("rtp2httpd", section_id, options[i])) {
-          return "1";
-        }
-      }
-
-      return "0";
-    };
-    o.write = function (section_id) {
-      var config = this.uciconfig || this.section.uciconfig || this.map.config;
-
-      // Drop the option written by older builds of this page.
-      this.map.data.unset(config, section_id, "advanced_interface_settings");
-    };
-    o.remove = function (section_id) {
-      var config = this.uciconfig || this.section.uciconfig || this.map.config;
-
-      this.map.data.unset(config, section_id, "advanced_interface_settings");
-    };
+    o.depends("use_config_file", "0");
 
     // Simple interface setting (when advanced is disabled)
     o = s.taboption(
@@ -408,7 +493,7 @@ return view.extend({
     );
     o.noaliases = true;
     o.datatype = "interface";
-    o.depends("_advanced_interface_settings", "0");
+    o.depends({ use_config_file: "0", advanced_interface_settings: "0" });
 
     // Advanced interface settings (when advanced is enabled)
     o = s.taboption(
@@ -422,7 +507,7 @@ return view.extend({
     );
     o.noaliases = true;
     o.datatype = "interface";
-    o.depends("_advanced_interface_settings", "1");
+    o.depends({ use_config_file: "0", advanced_interface_settings: "1" });
 
     o = s.taboption(
       "network",
@@ -435,7 +520,7 @@ return view.extend({
     );
     o.noaliases = true;
     o.datatype = "interface";
-    o.depends("_advanced_interface_settings", "1");
+    o.depends({ use_config_file: "0", advanced_interface_settings: "1" });
 
     o = s.taboption(
       "network",
@@ -448,7 +533,7 @@ return view.extend({
     );
     o.noaliases = true;
     o.datatype = "interface";
-    o.depends("_advanced_interface_settings", "1");
+    o.depends({ use_config_file: "0", advanced_interface_settings: "1" });
 
     o = s.taboption(
       "network",
@@ -461,7 +546,7 @@ return view.extend({
     );
     o.noaliases = true;
     o.datatype = "interface";
-    o.depends("_advanced_interface_settings", "1");
+    o.depends({ use_config_file: "0", advanced_interface_settings: "1" });
 
     o = s.taboption(
       "network",
@@ -471,6 +556,7 @@ return view.extend({
     );
     o.datatype = "range(1, 5000)";
     o.placeholder = "5";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "network",
@@ -483,6 +569,7 @@ return view.extend({
     );
     o.datatype = "range(1, 64)";
     o.placeholder = "1";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "network",
@@ -495,6 +582,7 @@ return view.extend({
     );
     o.datatype = "range(1024, 1048576)";
     o.placeholder = "16384";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "network",
@@ -507,6 +595,7 @@ return view.extend({
     );
     o.datatype = "range(65536, 16777216)";
     o.placeholder = "524288";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "network",
@@ -519,6 +608,7 @@ return view.extend({
     );
     o.datatype = "range(0, 86400)";
     o.placeholder = "0";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "network",
@@ -530,6 +620,7 @@ return view.extend({
       )
     );
     o.placeholder = "begin-end";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "network",
@@ -541,6 +632,7 @@ return view.extend({
       )
     );
     o.placeholder = "stun.miwifi.com";
+    o.depends("use_config_file", "0");
 
     // ===== TAB 3: Player & M3U =====
     o = s.taboption(
@@ -553,6 +645,7 @@ return view.extend({
       )
     );
     o.placeholder = "https://example.com/playlist.m3u";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "player",
@@ -565,6 +658,7 @@ return view.extend({
     );
     o.datatype = "uinteger";
     o.placeholder = "7200";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "player",
@@ -574,6 +668,7 @@ return view.extend({
       _("URL path for the player page (default: /player)")
     );
     o.placeholder = "/player";
+    o.depends("use_config_file", "0");
 
     // Warning message when M3U is not configured
     o = s.taboption("player", form.DummyValue, "_player_warning");
@@ -584,7 +679,7 @@ return view.extend({
         "Note: The player page requires External M3U URL to be configured first."
       ) +
       "</div>";
-    o.depends("external_m3u", "");
+    o.depends({ use_config_file: "0", external_m3u: "" });
 
     // Player page button with M3U validation
     o = s.taboption("player", form.Button, "_player_page", _("Player Page"));
@@ -592,6 +687,18 @@ return view.extend({
     o.inputstyle = "apply";
     o.onclick = function (ev, section_id) {
       return uci.load("rtp2httpd").then(function () {
+        var use_config_file = uci.get(
+          "rtp2httpd",
+          section_id,
+          "use_config_file"
+        );
+
+        // In config file mode, skip M3U validation (user manages config freely)
+        if (use_config_file === "1") {
+          return self.openPage(section_id, "player");
+        }
+
+        // In UCI mode, validate M3U is configured
         var m3u = uci.get("rtp2httpd", section_id, "external_m3u");
         if (!m3u || m3u.trim() === "") {
           alert(_("Please configure External M3U URL first"));
@@ -622,6 +729,7 @@ return view.extend({
       _("URL path for the status page (default: /status)")
     );
     o.placeholder = "/status";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -631,6 +739,7 @@ return view.extend({
       _("Public mount path prefix for all rtp2httpd HTTP resources, for example /app/rtp2httpd.")
     );
     o.placeholder = "/app/rtp2httpd";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -642,6 +751,7 @@ return view.extend({
       )
     );
     o.default = "0";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -652,6 +762,7 @@ return view.extend({
         "When configured, HTTP Host header will be checked and must match this value to allow access."
       )
     );
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -662,6 +773,7 @@ return view.extend({
         "If set, all HTTP requests must include r2h-token query parameter with matching value (e.g., http://server:port/rtp/ip:port?fcc=ip:port&r2h-token=your-token)"
       )
     );
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -672,6 +784,7 @@ return view.extend({
         "Set Access-Control-Allow-Origin header to enable CORS. Use * to allow all origins, or specify a domain (e.g., https://example.com). Leave empty to disable CORS."
       )
     );
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -683,6 +796,7 @@ return view.extend({
       )
     );
     o.default = "0";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -692,6 +806,7 @@ return view.extend({
       _("Write one access log line for each media request. Leave empty to disable access logging.")
     );
     o.placeholder = "/tmp/rtp2httpd-access.log";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -703,6 +818,7 @@ return view.extend({
       )
     );
     o.placeholder = '$client_addr [$time_iso8601] "$service_url" $service_type "$upstream_url"';
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -713,6 +829,7 @@ return view.extend({
         "Override the User-Agent header sent to upstream HTTP proxy requests. Leave empty to forward the client User-Agent as-is."
       )
     );
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -723,6 +840,7 @@ return view.extend({
         "User-Agent header used for upstream RTSP requests. Leave empty to use the default rtp2httpd/{version}."
       )
     );
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -734,6 +852,7 @@ return view.extend({
       )
     );
     o.default = "0";
+    o.depends("use_config_file", "0");
 
     o = s.taboption(
       "advanced",
@@ -745,7 +864,7 @@ return view.extend({
       )
     );
     o.placeholder = "ffmpeg";
-    o.depends("video_snapshot", "1");
+    o.depends({ use_config_file: "0", video_snapshot: "1" });
 
     o = s.taboption(
       "advanced",
@@ -757,7 +876,7 @@ return view.extend({
       )
     );
     o.placeholder = "-hwaccel none";
-    o.depends("video_snapshot", "1");
+    o.depends({ use_config_file: "0", video_snapshot: "1" });
 
     return m.render();
   },

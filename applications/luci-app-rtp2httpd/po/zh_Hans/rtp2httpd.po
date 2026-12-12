@@ -65,10 +65,6 @@ msgstr ""
 msgid "Configure separate interfaces for multicast, FCC and RTSP"
 msgstr "分别配置组播、FCC 和 RTSP 的接口"
 
-#: htdocs/luci-static/resources/view/rtp2httpd.js:357
-msgid "Debug"
-msgstr "调试"
-
 #: htdocs/luci-static/resources/view/rtp2httpd.js:436
 msgid ""
 "Default interface for all upstream traffic (multicast, FCC and RTSP). Leave "
@@ -90,10 +86,6 @@ msgstr ""
 msgid "Enabled"
 msgstr "启用"
 
-#: htdocs/luci-static/resources/view/rtp2httpd.js:354
-msgid "Error"
-msgstr "错误"
-
 #: htdocs/luci-static/resources/view/rtp2httpd.js:599
 msgid "External M3U"
 msgstr "外部 M3U"
@@ -108,10 +100,6 @@ msgid ""
 "Set to 0 to disable automatic updates."
 msgstr ""
 "外部 M3U 自动更新间隔（秒），默认 7200（2 小时）。设为 0 禁用自动更新。"
-
-#: htdocs/luci-static/resources/view/rtp2httpd.js:353
-msgid "Fatal"
-msgstr "致命"
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:562
 msgid "FCC Listen Port Range"
@@ -162,10 +150,6 @@ msgid ""
 msgstr ""
 "设置后，所有 HTTP 请求必须携带 r2h-token 查询参数，且值与此配置匹配（例如："
 "http://server:port/rtp/ip:port?fcc=ip:port&r2h-token=your-token）"
-
-#: htdocs/luci-static/resources/view/rtp2httpd.js:356
-msgid "Info"
-msgstr "信息"
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:463
 msgid ""
@@ -412,10 +396,6 @@ msgstr ""
 #: htdocs/luci-static/resources/view/rtp2httpd.js:762
 msgid "Video Snapshot"
 msgstr "视频快照"
-
-#: htdocs/luci-static/resources/view/rtp2httpd.js:355
-msgid "Warn"
-msgstr "警告"
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:588
 msgid ""
