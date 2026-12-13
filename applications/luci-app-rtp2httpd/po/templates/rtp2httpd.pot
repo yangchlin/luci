@@ -54,6 +54,10 @@ msgstr ""
 msgid "Configure separate interfaces for multicast, FCC and RTSP"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/rtp2httpd.js:357
+msgid "Debug"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/rtp2httpd.js:436
 msgid ""
 "Default interface for all upstream traffic (multicast, FCC and RTSP). Leave "
@@ -74,6 +78,10 @@ msgstr ""
 msgid "Enabled"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/rtp2httpd.js:354
+msgid "Error"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/rtp2httpd.js:599
 msgid "External M3U"
 msgstr ""
@@ -86,6 +94,10 @@ msgstr ""
 msgid ""
 "External M3U automatic update interval in seconds (default: 7200 = 2 hours). "
 "Set to 0 to disable automatic updates."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/rtp2httpd.js:353
+msgid "Fatal"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:562
@@ -130,6 +142,10 @@ msgid ""
 "If set, all HTTP requests must include r2h-token query parameter with "
 "matching value (e.g., http://server:port/rtp/ip:port?fcc=ip:port&r2h-"
 "token=your-token)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/rtp2httpd.js:356
+msgid "Info"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:463
@@ -357,6 +373,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:762
 msgid "Video Snapshot"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/rtp2httpd.js:355
+msgid "Warn"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/rtp2httpd.js:588
