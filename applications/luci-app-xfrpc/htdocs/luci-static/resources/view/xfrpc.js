@@ -5,18 +5,13 @@
 'require fs';
 'require uci';
 'require rpc';
+'require dom';
 
 const callServiceList = rpc.declare({
 	object: 'service',
 	method: 'list',
 	params: ['name'],
 	expect: { '': {} }
-});
-
-const callUciCommit = rpc.declare({
-	object: 'uci',
-	method: 'commit',
-	params: [ 'config' ]
 });
 
 const LOG_LEVELS = [
@@ -66,19 +61,38 @@ function validateRequired(section_id, value) {
 	return (value != null && String(value).trim() !== '') || _('This field is required.');
 }
 
+let validating_domains = false;
+
 function validateDomains(section_id, value) {
 	const other = (this.option === 'custom_domains') ? 'subdomain' : 'custom_domains';
 	const el = document.getElementById('cbid.xfrpc.' + section_id + '.' + other);
 	const other_val = el ? String(el.value || '').trim() : '';
 	const this_val = (value != null) ? String(value).trim() : '';
+	let result = true;
 
 	if (this_val && other_val)
-		return _('Custom domains and subdomain cannot be set at the same time.');
+		result = _('Custom domains and subdomain cannot be set at the same time.');
+	else if (!this_val && !other_val)
+		result = _('Either custom domains or subdomain must be set.');
 
-	if (!this_val && !other_val)
-		return _('Either custom domains or subdomain must be set.');
+	// Revalidate the sibling field as well, otherwise an outdated error on
+	// it would keep the modal from saving.
+	if (!validating_domains && el) {
+		const other_elem = dom.findClassInstance(el);
 
-	return true;
+		if (other_elem instanceof ui.AbstractElement) {
+			validating_domains = true;
+
+			try {
+				other_elem.triggerValidation();
+			}
+			finally {
+				validating_domains = false;
+			}
+		}
+	}
+
+	return result;
 }
 
 function addGrid(m, type, title, addtitle, fields) {
@@ -167,11 +181,13 @@ return view.extend({
 	},
 
 	handleSaveApply(ev, mode) {
+		const restart = function () {
+			document.removeEventListener('uci-applied', restart);
+			fs.exec('/etc/init.d/xfrpc', [ 'restart' ]).catch(reportActionError);
+		};
+
 		return this.handleSave(ev).then(function () {
-			return callUciCommit('xfrpc').catch(function () {});
-		}).then(function () {
-			return fs.exec('/etc/init.d/xfrpc', [ 'restart' ]).catch(reportActionError);
-		}).then(function () {
+			document.addEventListener('uci-applied', restart);
 			return ui.changes.apply(mode == '0');
 		});
 	},
