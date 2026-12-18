@@ -1382,12 +1382,6 @@ const callServiceList = rpc.declare({
 	expect: { '': {} }
 });
 
-const callUciCommit = rpc.declare({
-	object: 'uci',
-	method: 'commit',
-	params: [ 'config' ]
-});
-
 function getServiceStatus() {
 	return L.resolveDefault(callServiceList('frpc'), {}).then(function (res) {
 		const instances = res.frpc && res.frpc.instances;
@@ -1456,11 +1450,13 @@ return view.extend({
 	},
 
 	handleSaveApply(ev, mode) {
+		const restart = function () {
+			document.removeEventListener('uci-applied', restart);
+			fs.exec('/etc/init.d/frpc', [ 'restart' ]).catch(reportActionError);
+		};
+
 		return this.handleSave(ev).then(function () {
-			return callUciCommit('frpc').catch(function () {});
-		}).then(function () {
-			return fs.exec('/etc/init.d/frpc', [ 'restart' ]).catch(reportActionError);
-		}).then(function () {
+			document.addEventListener('uci-applied', restart);
 			return ui.changes.apply(mode == '0');
 		});
 	},
