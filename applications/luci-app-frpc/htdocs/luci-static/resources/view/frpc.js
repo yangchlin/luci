@@ -1382,12 +1382,6 @@ const callServiceList = rpc.declare({
 	expect: { '': {} }
 });
 
-const callUciCommit = rpc.declare({
-	object: 'uci',
-	method: 'commit',
-	params: [ 'config' ]
-});
-
 function getServiceStatus() {
 	return L.resolveDefault(callServiceList('frpc'), {}).then(function (res) {
 		const instances = res.frpc && res.frpc.instances;
@@ -1410,6 +1404,12 @@ function renderStatus(isRunning) {
 
 	return String.format('<em><span style="color:%s"><strong>%s %s</strong></span></em>',
 		color, _('frp Client'), status);
+}
+
+function reportActionError(err) {
+	const message = (err && (err.message || err.toString())) || 'unknown error';
+
+	ui.addNotification(null, E('p', {}, message), 'error');
 }
 
 return view.extend({
@@ -1446,15 +1446,17 @@ return view.extend({
 				if (el)
 					el.innerHTML = renderStatus(res);
 			});
-		});
+		}).catch(reportActionError);
 	},
 
 	handleSaveApply(ev, mode) {
+		const restart = function () {
+			document.removeEventListener('uci-applied', restart);
+			fs.exec('/etc/init.d/frpc', [ 'restart' ]).catch(reportActionError);
+		};
+
 		return this.handleSave(ev).then(function () {
-			return callUciCommit('frpc').catch(function () {});
-		}).then(function () {
-			return fs.exec('/etc/init.d/frpc', [ 'restart' ]).catch(function () {});
-		}).then(function () {
+			document.addEventListener('uci-applied', restart);
 			return ui.changes.apply(mode == '0');
 		});
 	},
