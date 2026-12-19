@@ -131,6 +131,19 @@
  * conf.plugin -> TOML: proxies[].plugin.type / visitors[].plugin.type
  */
 
+const pluginProxyTypes = {
+	http_proxy: 'tcp',
+	socks5: 'tcp',
+	unix_domain_socket: 'tcp',
+	static_file: 'tcp',
+	https2http: 'https',
+	https2https: 'https',
+	http2https: 'http',
+	http2http: 'tcp',
+	tls2raw: 'tcp',
+	virtual_net: 'stcp'
+};
+
 const startupConf = [
 	[form.Flag, 'enabled', _('Enable service'), null,
 	{
@@ -613,10 +626,6 @@ const commonAdvancedConf = [
 		}
 	}],
 
-	[form.Value, 'virtual_net_address', _('VirtualNet address'),
-	_('Virtual network address. Requires VirtualNet feature gate.'),
-	{ placeholder: '100.86.1.1/24' }],
-
 	[form.Value, 'store_path', _('Store file path'),
 	_('Persist runtime proxy and visitor configuration for Web UI or API management.'),
 	{ datatype: 'file', placeholder: '/etc/frp/frpc_store.json' }],
@@ -920,7 +929,7 @@ const stcpXtcpConf = [
 
 const pluginConf = [
 	[form.ListValue, 'plugin', _('Plugin'),
-	_('Plugin type.'),
+	_('Plugin type. Selecting a plugin automatically sets the matching proxy type; virtual_net also enables the VirtualNet feature gate.'),
 	{
 		values: [
 			['', _('Disabled')],
@@ -938,6 +947,26 @@ const pluginConf = [
 		rmempty: true,
 		validate: function (section_id, value) {
 			return validatePlugin(this.section, section_id, value);
+		}
+	}],
+
+	[form.Value, 'virtual_net_address', _('VirtualNet address'),
+	_('Global VirtualNet address for this frpc instance, for example 100.86.1.1/24. It is stored in the common configuration and is required when the virtual_net plugin is selected.'),
+	{
+		depends: { plugin: 'virtual_net' },
+		datatype: 'cidr',
+		retain: true,
+		rmempty: false,
+		optional: false,
+		placeholder: '100.86.1.1/24',
+		load: function () {
+			return this.map.data.get(this.map.config, 'common', 'virtual_net_address');
+		},
+		write: function (section_id, value) {
+			return this.map.data.set(this.map.config, 'common', 'virtual_net_address', value);
+		},
+		remove: function () {
+			return Promise.resolve();
 		}
 	}],
 
@@ -1260,6 +1289,53 @@ function validateVirtualNetDestination(section, section_id, value) {
 	return true;
 }
 
+function getOptionUI(section, option, section_id) {
+	const opt = section.getOption(option);
+
+	return opt ? opt.getUIElement(section_id) : null;
+}
+
+function setSelectOptionValue(ui, value) {
+	if (!ui)
+		return;
+
+	ui.setValue(value);
+
+	const node = ui.node;
+	const select = node && (node.tagName === 'SELECT' ? node : node.querySelector('select'));
+
+	if (select)
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function ensureVirtualNetFeatureGate(commonSection) {
+	const ui = getOptionUI(commonSection, 'feature_gates', 'common');
+
+	if (!ui)
+		return;
+
+	const values = L.toArray(ui.getValue()).filter(function(value) {
+		return value != null && String(value).trim() !== '';
+	});
+	let found = false;
+
+	const next = values.map(function(value) {
+		const match = /^\s*([^=]+?)\s*=/.exec(value);
+
+		if (match && match[1] === 'VirtualNet') {
+			found = true;
+			return 'VirtualNet=true';
+		}
+
+		return value;
+	});
+
+	if (!found)
+		next.push('VirtualNet=true');
+
+	ui.setValue(next);
+}
+
 function normalizeDepends(depends) {
 	if (depends == null)
 		return [];
@@ -1449,6 +1525,20 @@ return view.extend({
 		}).catch(reportActionError);
 	},
 
+	handleSave(ev) {
+		if (this._commonSection) {
+			const sections = uci.sections('frpc', 'conf');
+			const hasVirtualNet = sections.some(function (section) {
+				return uci.get('frpc', section['.name'], 'plugin') === 'virtual_net';
+			});
+
+			if (hasVirtualNet)
+				ensureVirtualNetFeatureGate(this._commonSection);
+		}
+
+		return this.super('handleSave', ev);
+	},
+
 	handleSaveApply(ev, mode) {
 		const restart = function () {
 			document.removeEventListener('uci-applied', restart);
@@ -1521,6 +1611,9 @@ return view.extend({
 		defTabOpts(s, 'advanced', commonAdvancedConf, { optional: true });
 		defTabOpts(s, 'log', commonLogConf, { optional: true });
 
+		const commonSection = s;
+		this._commonSection = commonSection;
+
 		o = s.taboption('init', form.SectionValue, 'init', form.TypedSection, 'init', _('Startup Settings'));
 		s = o.subsection;
 		s.anonymous = true;
@@ -1585,6 +1678,20 @@ return view.extend({
 			optional: true,
 			modalonly: true
 		});
+
+		const pluginOption = s.getOption('plugin');
+
+		if (pluginOption) {
+			pluginOption.onchange = function (ev, section_id, value) {
+				const proxyType = pluginProxyTypes[value];
+
+				if (proxyType)
+					setSelectOptionValue(getOptionUI(this.section, 'type', section_id), proxyType);
+
+				if (value === 'virtual_net')
+					ensureVirtualNetFeatureGate(commonSection);
+			};
+		}
 
 		defTabOpts(s, 'stcp_xtcp', stcpXtcpConf, {
 			optional: true,

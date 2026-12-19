@@ -27,7 +27,13 @@ const LOG_LEVELS = [
 const PROTOCOLS = [ 'tcp', 'quic', 'websocket', 'wss' ];
 const WIRE_PROTOCOLS = [ 'v1', 'v2' ];
 const AUTH_METHODS = [ 'token', 'oidc' ];
-const TCP_PLUGINS = [ '', 'https2http' ];
+const TCP_PLUGINS = [
+	'', 'http_proxy', 'socks5', 'unix_domain_socket', 'static_file',
+	'https2http', 'https2https', 'http2https', 'http2http', 'tls2raw'
+];
+const HTTP_PLUGINS = [ '', 'http2https', 'http2http' ];
+const HTTPS_PLUGINS = [ '', 'https2http', 'https2https' ];
+const PLUGIN_NO_LOCAL_BACKEND = [ 'http_proxy', 'static_file', 'socks5', 'unix_domain_socket' ];
 
 function getServiceStatus() {
 	return L.resolveDefault(callServiceList('xfrpc'), {}).then(function (res) {
@@ -93,6 +99,67 @@ function validateDomains(section_id, value) {
 	return result;
 }
 
+function validateLocalEndpoint(section_id, value) {
+	const pluginOpt = this.section.getOption('plugin');
+	const plugin = pluginOpt ? pluginOpt.formvalue(section_id) : '';
+
+	if (PLUGIN_NO_LOCAL_BACKEND.indexOf(plugin) !== -1)
+		return true;
+
+	return validateRequired(section_id, value);
+}
+
+function pluginFields(plugins) {
+	return [
+		{ name: 'plugin', title: 'Plugin', list: plugins },
+		{ name: 'plugin_http_user', title: 'HTTP user',
+			depends: [ [ 'plugin', 'http_proxy' ], [ 'plugin', 'static_file' ] ] },
+		{ name: 'plugin_http_passwd', title: 'HTTP password', password: true,
+			depends: [ [ 'plugin', 'http_proxy' ], [ 'plugin', 'static_file' ] ] },
+		{ name: 'plugin_user', title: 'SOCKS5 user',
+			depends: [ [ 'plugin', 'socks5' ] ] },
+		{ name: 'plugin_passwd', title: 'SOCKS5 password', password: true,
+			depends: [ [ 'plugin', 'socks5' ] ] },
+		{ name: 'plugin_unix_path', title: 'Unix domain socket path',
+			placeholder: '/var/run/docker.sock', datatype: 'file', required: true,
+			depends: [ [ 'plugin', 'unix_domain_socket' ] ] },
+		{ name: 'plugin_local_path', title: 'Static file local path',
+			placeholder: '/www', datatype: 'directory', required: true,
+			depends: [ [ 'plugin', 'static_file' ] ] },
+		{ name: 'plugin_strip_prefix', title: 'Static file strip prefix',
+			placeholder: 'static',
+			depends: [ [ 'plugin', 'static_file' ] ] },
+		{ name: 'plugin_crt_path', title: 'Plugin certificate file',
+			datatype: 'file', required: true,
+			depends: [
+				[ 'plugin', 'https2http' ],
+				[ 'plugin', 'https2https' ],
+				[ 'plugin', 'tls2raw' ]
+			] },
+		{ name: 'plugin_key_path', title: 'Plugin key file',
+			datatype: 'file', required: true,
+			depends: [
+				[ 'plugin', 'https2http' ],
+				[ 'plugin', 'https2https' ],
+				[ 'plugin', 'tls2raw' ]
+			] },
+		{ name: 'plugin_host_header_rewrite', title: 'Plugin Host header rewrite',
+			depends: [
+				[ 'plugin', 'https2http' ],
+				[ 'plugin', 'https2https' ],
+				[ 'plugin', 'http2https' ]
+			] },
+		{ name: 'plugin_request_headers', title: 'Plugin request headers',
+			dynamiclist: true, placeholder: 'x-from-where=frp',
+			depends: [
+				[ 'plugin', 'https2http' ],
+				[ 'plugin', 'https2https' ],
+				[ 'plugin', 'http2https' ],
+				[ 'plugin', 'http2http' ]
+			] }
+	];
+}
+
 function addGrid(m, type, title, addtitle, fields) {
 	const s = m.section(form.GridSection, type, title);
 
@@ -122,11 +189,25 @@ function addGrid(m, type, title, addtitle, fields) {
 				opt.value(value, (value === '') ? _('None') : value);
 			}
 		}
+		else if (field.dynamiclist) {
+			opt = s.option(form.DynamicList, field.name, _(field.title));
+
+			if (field.placeholder)
+				opt.placeholder = field.placeholder;
+
+			if (field.validate)
+				opt.validate = field.validate;
+			else if (field.required)
+				opt.validate = validateRequired;
+		}
 		else {
 			opt = s.option(form.Value, field.name, _(field.title));
 
 			if (field.datatype)
 				opt.datatype = field.datatype;
+
+			if (field.password)
+				opt.password = true;
 
 			if (field.placeholder)
 				opt.placeholder = field.placeholder;
@@ -137,8 +218,15 @@ function addGrid(m, type, title, addtitle, fields) {
 				opt.validate = validateRequired;
 		}
 
-		if (field.depends)
-			opt.depends(field.depends[0], field.depends[1]);
+		if (field.depends) {
+			if (Array.isArray(field.depends[0])) {
+				for (let j = 0; j < field.depends.length; j++)
+					opt.depends(field.depends[j][0], field.depends[j][1]);
+			}
+			else {
+				opt.depends(field.depends[0], field.depends[1]);
+			}
+		}
 	}
 
 	return s;
@@ -326,14 +414,12 @@ return view.extend({
 		o.depends('auth_method', 'oidc');
 
 		addGrid(m, 'tcp', _('TCP Proxy'), _('Add new proxy...'), [
-			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', required: true },
-			{ name: 'local_port', title: 'Local port', datatype: 'port', required: true },
+			{ name: 'local_ip', title: 'Local IP', datatype: 'host', placeholder: '127.0.0.1', validate: validateLocalEndpoint },
+			{ name: 'local_port', title: 'Local port', datatype: 'port', validate: validateLocalEndpoint },
 			{ name: 'remote_port', title: 'Remote port', datatype: 'port' },
 			{ name: 'use_encryption', title: 'Encryption', flag: true },
 			{ name: 'use_compression', title: 'Compression', flag: true },
-			{ name: 'plugin', title: 'Plugin', list: TCP_PLUGINS },
-			{ name: 'plugin_crt_path', title: 'Plugin certificate file', depends: [ 'plugin', 'https2http' ] },
-			{ name: 'plugin_key_path', title: 'Plugin key file', depends: [ 'plugin', 'https2http' ] }
+			...pluginFields(TCP_PLUGINS)
 		]);
 
 		addGrid(m, 'udp', _('UDP Proxy'), _('Add new proxy...'), [
@@ -350,7 +436,8 @@ return view.extend({
 			{ name: 'custom_domains', title: 'Custom domains', validate: validateDomains },
 			{ name: 'subdomain', title: 'Subdomain', validate: validateDomains },
 			{ name: 'use_encryption', title: 'Encryption', flag: true },
-			{ name: 'use_compression', title: 'Compression', flag: true }
+			{ name: 'use_compression', title: 'Compression', flag: true },
+			...pluginFields(HTTP_PLUGINS)
 		]);
 
 		addGrid(m, 'https', _('HTTPS Proxy'), _('Add new proxy...'), [
@@ -359,7 +446,8 @@ return view.extend({
 			{ name: 'custom_domains', title: 'Custom domains', validate: validateDomains },
 			{ name: 'subdomain', title: 'Subdomain', validate: validateDomains },
 			{ name: 'use_encryption', title: 'Encryption', flag: true },
-			{ name: 'use_compression', title: 'Compression', flag: true }
+			{ name: 'use_compression', title: 'Compression', flag: true },
+			...pluginFields(HTTPS_PLUGINS)
 		]);
 
 		addGrid(m, 'socks5', _('SOCKS5 Proxy'), _('Add new proxy...'), [
