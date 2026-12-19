@@ -5,7 +5,6 @@
 'require fs';
 'require uci';
 'require rpc';
-'require dom';
 
 const callServiceList = rpc.declare({
 	object: 'service',
@@ -65,8 +64,11 @@ let validating_domains = false;
 
 function validateDomains(section_id, value) {
 	const other = (this.option === 'custom_domains') ? 'subdomain' : 'custom_domains';
-	const el = document.getElementById('cbid.xfrpc.' + section_id + '.' + other);
-	const other_val = el ? String(el.value || '').trim() : '';
+	const other_opt = this.section.children.find(function (opt) {
+		return opt.option === other;
+	});
+	const other_elem = other_opt ? other_opt.getUIElement(section_id) : null;
+	const other_val = other_elem ? String(other_elem.getValue() || '').trim() : '';
 	const this_val = (value != null) ? String(value).trim() : '';
 	let result = true;
 
@@ -77,18 +79,14 @@ function validateDomains(section_id, value) {
 
 	// Revalidate the sibling field as well, otherwise an outdated error on
 	// it would keep the modal from saving.
-	if (!validating_domains && el) {
-		const other_elem = dom.findClassInstance(el);
+	if (!validating_domains && other_elem instanceof ui.AbstractElement) {
+		validating_domains = true;
 
-		if (other_elem instanceof ui.AbstractElement) {
-			validating_domains = true;
-
-			try {
-				other_elem.triggerValidation();
-			}
-			finally {
-				validating_domains = false;
-			}
+		try {
+			other_elem.triggerValidation();
+		}
+		finally {
+			validating_domains = false;
 		}
 	}
 
