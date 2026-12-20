@@ -1,22 +1,22 @@
-# Authoring LuCI Modules
+# 编写 LuCI 模块
 
-## Categories
+## 分类
 
-The LuCI modules are divided into several category directories, namely:
-* applications - Single applications or plugins for other modules
-* i18n - Translation files
-* libs - libraries of Luci
-* modules - main modules of Luci itself
-* protocols - network related plugins
-* themes - Frontend themes
+LuCI 模块分为几个分类目录，分别是：
+* applications - 单个应用或其他模块的插件
+* i18n - 翻译文件
+* libs - LuCI 的库
+* modules - LuCI 自身的主模块
+* protocols - 网络相关的插件
+* themes - 前端主题
 
-Each module goes into a subdirectory of its respective category-directories.
+每个模块都放入其对应分类目录的子目录中。
 
-## Module directory
-The contents of a module directory are as follows:
+## 模块目录
+模块目录的内容如下：
 
 ### Makefile
-This is the module's makefile. If the module just contains JS sourcecode or resources then the following Makefile should suffice.
+这是模块的 Makefile。如果模块只包含 JS 源代码或资源，那么下面的 Makefile 就足够了。
 
 ```Makefile
 include $(TOPDIR)/rules.mk
@@ -26,40 +26,40 @@ LUCI_DEPENDS:=+some-package +libsome-library +luci-app-anotherthing
 
 include ../../luci.mk
 
-# call BuildPackage - OpenWrt buildroot signature
+# 调用 BuildPackage —— OpenWrt buildroot 签名
 ```
 
-If you have C(++) code in your module you should include a `src/` subdirectory containing another Makefile supporting a `clean`, a `compile` and an `install` target.
-The `install` target should deploy its files relative to the predefined `$(DESTDIR)` variable, e.g.
+如果你的模块包含 C(++) 代码，你应该包含一个 `src/` 子目录，其中含有另一个支持 `clean`、`compile` 和 `install` 目标的 Makefile。
+`install` 目标应相对于预定义的 `$(DESTDIR)` 变量部署文件，例如
 
 ```sh
 mkdir -p $(DESTDIR)/usr/bin; cp myexecutable $(DESTDIR)/usr/bin/myexecutable
 ```
 
 ### src
-The `src` directory is reserved for C sourcecode.
+`src` 目录用于存放 C 源代码。
 
 ### htdocs
-All files under `htdocs` will be copied to the document root of the target webserver.
+`htdocs` 下的所有文件都会被复制到目标 Web 服务器的文档根目录。
 
 ### root
-All directories and files under `root` will be copied to the installation target as they are.
+`root` 下的所有目录和文件都会按原样复制到安装目标。
 
 ### dist
-`dist` is reserved for the builder to create a working installation tree that will represent the filesystem on the target machine.
-**DO NOT** put any files there as they will get deleted.
+`dist` 保留给构建系统，用于创建一个可用的安装树，以表示目标机器上的文件系统。
+**不要**在此放置任何文件，因为它们会被删除。
 
 ### ipkg
-`ipkg` contains IPKG package control files, like `preinst`, `posinst`, `prerm`, `postrm`. `conffiles`.
-See IPKG documentation for details.
+`ipkg` 包含 IPKG 软件包控制文件，例如 `preinst`、`posinst`、`prerm`、`postrm`、`conffiles`。
+详情请参见 IPKG 文档。
 
 
-## OpenWRT feed integration
-If you want to add your module to the LuCI OpenWRT feed, you have to add several sections to the `contrib/package/luci/Makefile`.
+## 集成到 OpenWrt 软件源
+如果你想将模块添加到 LuCI OpenWrt 软件源，必须向 `contrib/package/luci/Makefile` 添加几个部分。
 
-For a Web UI applications this is:
+对于 Web UI 应用，具体如下：
 
-A package description:
+软件包描述：
 ```Makefile
 define Package/luci-app-YOURMODULE
   $(call Package/luci/webtemplate)
@@ -68,21 +68,21 @@ define Package/luci-app-YOURMODULE
 endef
 ```
 
-A package installation target:
+软件包安装目标：
 ```Makefile
 define Package/luci-app-YOURMODULE/install
   $(call Package/luci/install/template,$(1),applications/YOURMODULE)
 endef
 ```
 
-A module build instruction:
+模块构建指令：
 ```Makefile
 ifneq ($(CONFIG_PACKAGE_luci-app-YOURMODULE),)
   PKG_SELECTED_MODULES+=applications/YOURMODULE
 endif
 ```
 
-A build package call:
+构建软件包调用：
 ```Makefile
 $(eval $(call BuildPackage,luci-app-YOURMODULE))
 ```

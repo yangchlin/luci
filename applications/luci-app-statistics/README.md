@@ -1,136 +1,53 @@
-# Backups
+# 备份
 
-The backup scheme implemented in `/etc/init.d/luci_statistics` aims to
-limit writes to stable storage, to preserve flash memory lifetime.
-(Flash-memory based routers may have limited lifetime of write cycles,
-we want to conserve those.)  While it would be simpler to run a periodic
-backup as a cron job, you'd risk wearing out the flash memory.  This
-scheme only writes backups to flash during shutdowns/reboots and
-upgrades.
+`/etc/init.d/luci_statistics` 中实现的备份方案旨在限制对持久存储的写入，以延长闪存寿命。
+（基于闪存的路由器写入次数寿命可能有限，我们希望尽量节省。）虽然使用 cron 任务定期备份会更简单，但那样会冒磨损闪存的风险。此方案只在关机/重启和升级期间将备份写入闪存。
 
-The backup is only enabled if the administrator sets
-`luci_statistics.collectd_rrdtool.backup=1`.
+只有当管理员设置 `luci_statistics.collectd_rrdtool.backup=1` 时才启用备份。
 
-We only want to restore a sysupgrade backup file if:
+我们只希望在以下情况下恢复 sysupgrade 备份文件：
 
-1. It was installed by `sysupgrade -r` (restore configuration files), and
-   we have rebooted.  In this case, there is an orderly shutdown that calls
-   the shutdown methods.  We do not want to overwrite the
-   restored sysupgrade backup file during shutdown, but after reboot we
-   do want to restore it.
+1. 它是由 `sysupgrade -r`（恢复配置文件）安装的，并且我们已经重启。在这种情况下，会有一次有序关机并调用关机方法。我们不希望在关机期间覆盖已恢复的 sysupgrade 备份文件，但在重启后我们确实希望恢复它。
+2. 它是在真正的 sysupgrade 过程中生成的，并且我们正在重启到新镜像：`sysupgrade` 可以带或不带 `-o`、`-c`、`-f`、`-u` 中的任意选项，结果是安装新镜像并保留配置文件供重启后处理。在这种情况下，我们不希望在升级重启期间覆盖备份。此情况下的 `sysupgrade` 会保存所有保留文件的 `.tgz` 归档，重启进入新镜像后可以在某处找到它，并且它不会在重启前运行关机脚本。
 
-1. It was generated during a true sysupgrade, and we are rebooting into
-   the new image: `sysupgrade` with any or none of `-o`, `-c`, `-f`,
-   `-u`, resulting in a new image being installed and a config file
-   being preserved for processing after reboot.  In this case we do not
-   want to overwrite the backup while rebooting during the upgrade.
-   `sysupgrade` in this case stores a `.tgz` archive of all preserved
-   files where it can be found after rebooting into the new image, and
-   it does not run the shutdown scripts before rebooting.
+当管理员运行 `sysupgrade -b`（命令行或 LuCI）时，我们会创建一个 sysupgrade 备份文件，并将其包含在合并备份中。然后系统继续运行。之后当我们停止、重启或重新启动（有序条件下，调用 `/etc/init.d/luci_statistics` 关闭时），我们不希望使用已保存的 sysupgrade 备份。如果在 `sysupgrade -b` 之后有一条控制路径允许我们删除 sysupgrade 备份，事情就会很简单。但我们没有！
 
-When the administrator runs `sysupgrade -b` (command line or LuCI), we
-create a sysupgrade backup file and it is included in the combined
-backup.  Then the system continues running.  When we later stop or
-restart or reboot (orderly conditions, when
-`/etc/init.d/luci_statistics` is called to shut down), we do not want to
-use the saved sysupgrade backup.  If we had a control path after
-`sysupgrade -b` that would allow us to remove the sysupgrade backup, this
-would be simple.  But we don't!
+我们*可以*做的是，让 sysupgrade 备份包含足够的信息来指示它是否应该被恢复。
 
-What we *can* do is arrange that a sysupgrade backup contains enough
-information to indicate if it should be restored.
+1. 真正的 sysupgrade 很直接：我们让备份文件列表只包含 sysupgrade 备份文件和一个孪生文件（见下文）。sysupgrade 之后下一次启动 `/etc/init.d/luci_statistics` 时，将恢复 sysupgrade 备份。
+2. `sysupgrade -b` 后系统继续运行：下次我们停止服务时（在重启或其他 init 脚本操作期间），检查是否存在过期的 sysupgrade 备份；如果检测到，就将其删除。
+3. `sysupgrade -r` 只解包备份文件，不会删除 overlay 中仍然存在的其他未备份文件。它的预期用途是紧接着重启，重启会执行有序关机/正常备份。在这种情况下，我们必须确保有序关机保留 sysupgrade 备份，这与前一种情况不同。
 
-1. True sysupgrade is straightforward: we arrange that the backed-up
-   file list only includes the sysupgrade backup file and one twin file
-   (see below).  The next starting of `/etc/init.d/luci_statistics`
-   after a sysupgrade will restore the sysupgrade backup.
+为了实现这些情况，我们使用一对孪生文件，其中只有一个包含在 sysupgrade 保留的文件列表中。如果在服务关闭或启动期间检测到文件不匹配（或只有一个文件存在），我们相信应该保留并恢复 sysupgrade 备份。如果文件匹配，则表明自 sysupgrade 备份以来我们尚未恢复文件，应该改用当前的正常备份。
 
-1. Continued system operation after `sysupgrade -b`: next time we stop the
-   service (during reboot or during other init script actions), we check
-   for a stale sysupgrade backup, and if we detect it we remove it.
+## 在 sysupgrade 备份期间
 
-1. `sysupgrade -r` only unpacks the backup files, it does not erase
-   other non-backed-up files still in the overlay.  Its intended use is
-   to then immediately reboot, which will run an orderly shutdown/normal
-   backup.  We must ensure the orderly shutdown in this case preserves
-   the sysupgrade backup, unlike the previous case.
+对于真正的升级，或者使用 `-l` 或 `-b` 标志时，sysupgrade 会调用 `/etc/init.d/luci_statistics sysupgrade_backup`。我们通过检查进程环境来检测列表标志（`-l`），如果发现它，我们只生成列表：实际上并不执行备份。在所有情况下，我们编辑已经列出的文件列表，并移除任何其他对 `/etc/luci_statistics` 的提及，以确保备份列表中只包含备份文件和其中一个孪生文件。
 
-To implement these cases, we use a pair of twinned files, only one of
-which is included in the list of files preserved by sysupgrade.  If we
-detect mismatched files (or only one file present) during service
-shutdown or startup, we trust that the sysupgrade backup should be kept
-and restored.  If the files are matched, that indicates that we have not
-restored files since the sysupgrade backup, and the current normal
-backup should be used instead.
+## 在 sysupgrade 期间
 
-## During sysupgrade backup
+在真正的 sysupgrade 过程中，镜像重启后只会恢复 sysupgrade 备份文件和其中一个孪生文件，因此启动脚本的第一次运行将恢复 sysupgrade 备份。这可能发生在首次启动时（如果镜像构建时已包含此软件包），也可能稍后在下载、安装软件包并启动服务时发生。
 
-`/etc/init.d/luci_statistics sysupgrade_backup` is invoked by sysupgrade
-for true upgrade or for the `-l` or `-b` flags.  We detect the list flag
-(`-l`) by checking the process environment, and if found, we only
-generate a list: we don't actually do a backup.  For all cases, we edit
-the list of files listed already and remove any other mentions of
-`/etc/luci_statistics` to ensure that only the backup file and one of
-the twin files is in the backup list.
+## 在备份期间（包括有序关机）
 
-## During sysupgrade
+在备份期间（关机时运行），如果存在一对匹配的孪生文件，那么我们知道自上次服务启动以来的某个时间，管理员运行了 `sysupgrade -b`，并有机会复制生成的备份。现在我们可以删除孪生文件和 sysupgrade 备份。
 
-During a true sysupgrade, only the sysupgrade backup file and one of the
-twin files is restored after the image reboots, so the first running of
-startup scripting will restore the sysupgrade backup.  This could be at
-the time of first boot, if the image has been built to include this
-package, or it could be later when the package is downloaded, installed,
-and the service is started.
+如果孪生文件不匹配，则说明有人恢复了备份（例如使用 `sysupgrade -r`），并且现在应该正在重启，因此我们应该保留 sysupgrade 文件不动，以便在服务重启（重启后）时处理。
 
-## During backup (including orderly shutdown)
+如果有人进行了 `sysupgrade -b` 备份，然后在重启或重启 statistics 服务之前恢复了它，孪生文件仍会匹配，这时我们不会保留恢复的备份中的统计数据，而是根据当前数据重新备份，并在重启后使用。
 
-During backup (run during shutdown), if there is a matched set of twins,
-then we know that sometime since the last service start the
-administrator ran `sysupgrade -b` and had the chance to copy the
-resulting backup.  We can now erase the twins and the sysupgrade backup.
+## 在启动期间
 
-If there is a mismatched set of twins, then someone restored a backup
-such as with `sysupgrade -r` and we should now be rebooting, so we
-should leave the sysupgrade files alone to be processed on service
-restart (after reboot).
+如果孪生文件匹配（没有 sysupgrade 时关机/重启的正常情况），则忽略 sysupgrade 备份并恢复常规备份。如果孪生文件不匹配，则恢复 sysupgrade 备份。
 
-If someone takes a `sysupgrade -b` backup and then restores it before
-they reboot or restart statistics, the twins will still match, and we
-then don't keep the statistics from the restored backup, we instead take
-a new backup from current data and use that on reboot.
+## 在非正常重启期间
 
-## During startup
+在系统崩溃或其他非正常重启时，关机脚本不会运行。系统上保留的是 `/etc/luci_statistics` 之前的内容。
 
-If there are matched twin files (the normal case for shutdown/reboot
-without sysupgrade), then the sysupgrade backup is ignored and the
-regular backup is restored.  If there are mismatched twin files, then
-the sysupgrade backup is restored.
+* 如果系统从未启动过 luci_statistics，或者在崩溃前已经正常关闭，则行为与正常启动没有区别：我们会恢复 sysupgrade 备份（如果 luci_statistics 从未运行过）或常规备份（如果 luci_statistics 已正常停止）
 
-## During disorderly reboot
+* 如果崩溃时 luci_statistics 和 collectd 正在运行，则可能同时存在常规备份和 sysupgrade 备份，以及 /tmp 中的易失数据（这些数据在崩溃时丢失）。常规备份来自系统最后一次正常停止 luci_statistics 的时间。在随后的重启/服务启动期间：
 
-In a system crash or other disorderly reboot, the shutdown scripts do
-not run.  What remains on the system is the previous contents of
-`/etc/luci_statistics`.
+  * 如果磁盘上存在因运行过 `sysupgrade -b` 而产生的 sysupgrade 备份，并且两个孪生文件匹配（意味着管理员在系统生命周期内的某个时间、崩溃之前已经取过备份），则忽略它们，并恢复常规备份（如果有）。
 
-* If the system never started luci_statistics, or it was cleanly shut
-  down before the crash, then there is no difference in behavior from
-  normal startup: we restore either the sysupgrade backup (if
-  luci_statistics had never run) or the regular backup (if
-  luci_statistics was cleanly stopped)
-
-* If luci_statistics and collectd were running at the time of the crash,
-  there could be a regular backup and a sysupgrade backup present, plus
-  volatile data in /tmp (which are lost in the crash).  The regular
-  backup would be from the most recent time the system cleanly stopped
-  luci_statistics.  During the subsequent reboot/service start up:
-
-  * If there is a sysupgrade backup on disk from having run `sysupgrade
-    -b`, with both twin files matching (meaning the administrator had
-    taken a backup sometime during the life of the system, before the
-    crash), they are ignored and a regular backup (if any) is restored.
-
-  * If the sysupgrade backup has mismatched twin files or only one twin,
-	then it is used to restore state.  This would be the case if a
-	sysupgrade restored configuration (`sysupgrade -r`), whether or not
-	it did an orderly shutdown/reboot, or if the file system were
-	damaged in a crash and only one of the twin files survived.
+  * 如果 sysupgrade 备份的孪生文件不匹配或只有一个孪生文件，则使用它来恢复状态。这种情况可能发生在 sysupgrade 恢复了配置（`sysupgrade -r`）时，无论它是否执行了有序关机/重启；或者文件系统在崩溃中受损，只有一个孪生文件幸存。

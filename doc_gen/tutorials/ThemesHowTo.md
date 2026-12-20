@@ -1,23 +1,23 @@
-# Creating Themes
-**Note:** You have already read the [Module Reference](./Modules.md).
+# 创建主题
+**注意：** 你应该已经阅读过 [模块参考](./Modules.md)。
 
-We assume you want to call your new theme `mytheme`.
-Replace `mytheme` with your module name every time this is mentioned in this Howto.
+我们假设你要将新主题命名为 `mytheme`。
+本教程中每次提到 `mytheme` 时，请将其替换为你的模块名。
 
-## Creating the structure
-At first create a new theme directory `themes/luci-theme-mytheme`.
+## 创建结构
+首先创建一个新的主题目录 `themes/luci-theme-mytheme`。
 
-Create a `Makefile` inside your theme directory with the following content:
+在主题目录中创建 `Makefile`，内容如下：
 ```Makefile
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=Title of mytheme
 
 include ../../luci.mk
-# call BuildPackage - OpenWrt buildroot signature
+# 调用 BuildPackage —— OpenWrt buildroot 签名
 ```
 
-Create the following directory structure inside your theme directory.
+在主题目录中创建以下目录结构。
 * htdocs
   * luci-static
     * `mytheme`
@@ -31,14 +31,13 @@ Create the following directory structure inside your theme directory.
       * `mytheme`
 
 
-## Designing
-Create two LuCI ucode Templates named `header.ut` and `footer.ut` under `ucode/template/themes/mytheme`.
-The `header.ut` will be included at the beginning of each rendered page and the `footer.ut` at the end.
-So your `header.ut` will probably contain a DOCTYPE description, headers,
-the menu and layout of the page and the `footer.ut` will close all remaining open tags and may add a footer bar.
-But hey that's your choice: you are the designer ;-).
+## 设计
+在 `ucode/template/themes/mytheme` 下创建两个 LuCI ucode 模板，分别命名为 `header.ut` 和 `footer.ut`。
+`header.ut` 将在每个渲染页面的开头被包含，`footer.ut` 则在结尾被包含。
+因此，你的 `header.ut` 可能包含 DOCTYPE 声明、头部、页面菜单和布局，而 `footer.ut` 将关闭所有仍未闭合的标签，并可能添加页脚栏。
+不过这只是你的选择：你是设计者 ;-)。
 
-Just make sure your `header.ut` begins with the following lines:
+只需确保你的 `header.ut` 以下面几行开头：
 ```
 {%
   import { getuid, getspnam } from 'luci.core';
@@ -49,21 +48,21 @@ Just make sure your `header.ut` begins with the following lines:
 -%}
 ```
 
-This ensures your content is sent to the client with the right content type.
-Of course you can adapt `text/html` to your needs.
+这可以确保内容以正确的内容类型发送给客户端。
+当然，你可以根据需求调整 `text/html`。
 
 
-Put any stylesheets, Javascripts, images, ... into `htdocs/luci-static/mytheme`.
-Refer to this directory in your header and footer templates as: `{{ media }}`.
-That means for an icon `htdocs/luci-static/mytheme/logo.svg` you would write:
+将任何样式表、JavaScript、图片等放入 `htdocs/luci-static/mytheme`。
+在头部和尾部模板中将该目录引用为：`{{ media }}`。
+这意味着对于图标 `htdocs/luci-static/mytheme/logo.svg`，你应该写：
 
 ```html
 <link rel="icon" href="{{ media }}/logo.svg" sizes="any">
 ```
 
-## Making the theme selectable
-If you are done with your work there are two last steps to do.
-To make your theme OpenWrt-capable and selectable on the settings page, create a file `root/etc/uci-defaults/luci-theme-mytheme` with the following contents:
+## 使主题可选
+完成工作后，最后还有两个步骤。
+要使主题具备 OpenWrt 兼容性并能在设置页面中选择，请创建一个文件 `root/etc/uci-defaults/luci-theme-mytheme`，内容如下：
 
 ```sh
 #!/bin/sh
@@ -75,7 +74,7 @@ EOF
 exit 0
 ```
 
-and another file `ipkg/postinst` with the following content:
+另一个文件 `ipkg/postinst` 内容如下：
 ```sh
 #!/bin/sh
 [ -n "${IPKG_INSTROOT}" ] || {
@@ -83,6 +82,6 @@ and another file `ipkg/postinst` with the following content:
 }
 ```
 
-This correctly registers the template with LuCI when it gets installed.
+这会在主题安装时将其正确注册到 LuCI。
 
-That's all. Now send your theme to the LuCI developers to get it into the development repository - if you like.
+就这些。如果你愿意，现在可以把主题发送给 LuCI 开发者，以便将其纳入开发仓库。

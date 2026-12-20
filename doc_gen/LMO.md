@@ -1,89 +1,89 @@
 # LMO - Lua Machine Objects
 
-See [online wiki](https://github.com/openwrt/luci/wiki/LMO) for latest version.
+最新版本请参见 [在线 wiki](https://github.com/openwrt/luci/wiki/LMO)。
 
-LMO is a simple binary format to pack language strings into a more efficient form.
-Although it's suitable to store any kind of key-value table, it's only used for the LuCI \*.po based translation system at the moment.
-The abbreviation "LMO" stands for "Lua Machine Objects" in the style of the GNU gettext \*.mo format.
+LMO 是一种简单的二进制格式，用于将语言字符串打包成更高效的形式。
+尽管它适合存储任何类型的键值表，但目前仅用于 LuCI 基于 \*.po 的翻译系统。
+缩写 “LMO” 代表 “Lua Machine Objects”，命名风格仿照 GNU gettext 的 \*.mo 格式。
 
-## Format Specification
+## 格式规范
 
-A LMO file is divided into two parts: the payload and the index lookup table.
-All segments of the file are 4 Byte aligned to ease reading and processing of the format.
-Only unsigned 32bit integers are used and stored in network byte order, so an implementation has to use htonl() to properly read them.
+一个 LMO 文件分为两部分：负载（payload）和索引查找表（index lookup table）。
+文件的所有段都按 4 字节对齐，以便于读取和处理该格式。
+只使用无符号 32 位整数，并以网络字节序存储，因此实现必须使用 htonl() 才能正确读取。
 
-Schema:
-	
+结构：
+
 	<file:
 	  <payload:
-	    <entry #1: 4 byte aligned data>
+	    <entry #1: 4 字节对齐的数据>
 	
-	    <entry #2: 4 byte aligned data>
+	    <entry #2: 4 字节对齐的数据>
 	
 	    ...
 	
-	    <entry #N: 4 byte aligned data>
+	    <entry #N: 4 字节对齐的数据>
 	  >
 	
 	  <index table:
 	    <entry #1:
-	      <uint32_t: hash of the first key>
-	      <uint32_t: hash of the first value>
-	      <uint32_t: file offset of the first value>
-	      <uint32_t: length of the first value>
+	      <uint32_t: 第一个键的哈希>
+	      <uint32_t: 第一个值的哈希>
+	      <uint32_t: 第一个值的文件偏移量>
+	      <uint32_t: 第一个值的长度>
 	    >
 	
 	    <entry #2:
-	      <uint32_t: hash of the second key>
-	      <uint32_t: hash of the second value>
-	      <uint32_t: file offset of the second value>
-	      <uint32_t: length of the second value>
+	      <uint32_t: 第二个键的哈希>
+	      <uint32_t: 第二个值的哈希>
+	      <uint32_t: 第二个值的文件偏移量>
+	      <uint32_t: 第二个值的长度>
 	    >
 	
 	    ...
 	
 	    <entry #N:
-	      <uint32_t: hash of the Nth key>
-	      <uint32_t: hash of the Nth value>
-	      <uint32_t: file offset of the Nth value>
-	      <uint32_t: length of the Nth value>
+	      <uint32_t: 第 N 个键的哈希>
+	      <uint32_t: 第 N 个值的哈希>
+	      <uint32_t: 第 N 个值的文件偏移量>
+	      <uint32_t: 第 N 个值的长度>
 	    >
 	  >
 	
-	  <uint32_t: offset of the begin of index table>
+	  <uint32_t: 索引表起始位置的偏移量>
 	>
 	
 
 
-## Processing
+## 处理流程
 
-In order to process a LMO file, an implementation would have to do the following steps:
+为了处理 LMO 文件，实现需要执行以下步骤：
 
-### Read Index
+### 读取索引
 
-1. Locate and open the archive file
-2. Seek to end of file - 4 bytes (sizeof(uint32_t))
-3. Read 32bit index offset and swap from network to native byte order
-4. Seek to index offset, calculate index length: filesize - index offset - 4
-5. Initialize a linked list for index table entries
-6. Read each index entry until the index length is reached, read and byteswap 4 * uint32_t for each step
-7. Seek to begin of file
+1. 定位并打开归档文件
+2. 定位到文件末尾 - 4 字节（sizeof(uint32_t)）
+3. 读取 32 位索引偏移量，并从网络字节序转换为主机字节序
+4. 定位到索引偏移量处，计算索引长度：filesize - index offset - 4
+5. 为索引表条目初始化一个链表
+6. 读取每个索引条目，直到达到索引长度；每一步读取 4 * uint32_t 并进行字节序转换
+7. 定位到文件开头
 
-### Read Entry
+### 读取条目
 
-1. Calculate the unsigned 32bit hash of the entries key value (see "Hash Function" section below)
-2. Obtain the archive index
-3. Iterate through the linked index list, perform the following steps for each entry:
-   1. Compare the entry hash value with the calculated hash from step 1
-   2. If the hash values are equal proceed with step 4
-   3. Select the next entry and repeat from step 3.1
-4. Seek to the file offset specified in the selected entry
-5. Read as much bytes as specified in the entry length into a buffer
-6. Return the buffer value
+1. 计算条目键值的无符号 32 位哈希（参见下文“哈希函数”一节）
+2. 获取归档文件索引
+3. 遍历索引链表，对每个条目执行以下步骤：
+   1. 将条目的哈希值与步骤 1 计算出的哈希值进行比较
+   2. 如果哈希值相等，继续执行步骤 4
+   3. 选择下一个条目，并从步骤 3.1 重复
+4. 定位到所选条目中指定的文件偏移量
+5. 按条目长度指定的字节数读取到缓冲区
+6. 返回缓冲区的值
 
-## Hash Function
+## 哈希函数
 
-The current LuCI-LMO implementation uses the "Super Fast Hash" function which was kindly put in the public domain by its original author. See http://www.azillionmonkeys.com/qed/hash.html for details. Below is the C-Implementation of this function:
+当前的 LuCI-LMO 实现使用 “Super Fast Hash” 函数，该函数由其原作者慷慨地放入公有领域。详情请参见 http://www.azillionmonkeys.com/qed/hash.html。下面是该函数的 C 语言实现：
 
 ```c
 #if (defined(__GNUC__) && defined(__i386__))
@@ -103,7 +103,7 @@ uint32_t sfh_hash(const char * data, int len)
 	rem = len & 3;
 	len >>= 2;
 
-	/* Main loop */
+	/* 主循环 */
 	for (;len > 0; len--) {
 		hash  += sfh_get16(data);
 		tmp    = (sfh_get16(data+2) << 11) ^ hash;
@@ -112,7 +112,7 @@ uint32_t sfh_hash(const char * data, int len)
 		hash  += hash >> 11;
 	}
 
-	/* Handle end cases */
+	/* 处理末尾情况 */
 	switch (rem) {
 		case 3: hash += sfh_get16(data);
 			hash ^= hash << 16;
@@ -128,7 +128,7 @@ uint32_t sfh_hash(const char * data, int len)
 			hash += hash >> 1;
 	}
 
-	/* Force "avalanching" of final 127 bits */
+	/* 强制最后 127 位产生“雪崩效应” */
 	hash ^= hash << 3;
 	hash += hash >> 5;
 	hash ^= hash << 4;
@@ -140,10 +140,10 @@ uint32_t sfh_hash(const char * data, int len)
 }
 ```
 
-## Reference Implementation
+## 参考实现
 
-A reference implementation can be found here:
+参考实现可以在这里找到：
 https://github.com/openwrt/luci/blob/master/modules/luci-lua-runtime/src/template_lmo.c
 
-The `po2lmo.c` executable implements a `*.po` to `*.lmo` conversation utility.
-Lua bindings for lmo are defined in `template_lualib.c` and associated headers.
+`po2lmo.c` 可执行文件实现了将 `*.po` 转换为 `*.lmo` 的转换工具。
+lmo 的 Lua 绑定定义在 `template_lualib.c` 及其相关头文件中。

@@ -1,29 +1,29 @@
-# Using the JSON-RPC API
+# 使用 JSON-RPC API
 
-LuCI provides some of its libraries to external applications through a [JSON-RPC](https://en.wikipedia.org/wiki/JSON-RPC) API.
-This Howto shows how to use it and provides information about available functions.
+LuCI 通过 [JSON-RPC](https://en.wikipedia.org/wiki/JSON-RPC) API 向外部应用提供部分库。
+本教程介绍如何使用它，并提供可用函数的信息。
 
-See also 
-* wiki [rpcd](https://openwrt.org/docs/techref/rpcd)
-* wiki [ubus](https://openwrt.org/docs/techref/ubus)
+另请参见
+* 维基 [rpcd](https://openwrt.org/docs/techref/rpcd)
+* 维基 [ubus](https://openwrt.org/docs/techref/ubus)
 
-## Basics
-The API is installed by default.
+## 基础
+该 API 默认已安装。
 
-LuCI comes with an efficient JSON De-/Encoder together with a JSON-RPC-Server which implements the JSON-RPC 1.0 and 2.0 (partly) specifications.
-The LuCI JSON-RPC server offers several independent APIs.
-Therefore you have to use **different URLs for every exported library**.
-Assuming your LuCI-Installation can be reached through `/cgi-bin/luci`, any exported library can be reached via `/cgi-bin/luci/rpc/LIBRARY`.
+LuCI 自带一个高效的 JSON 编解码器，以及一个实现了 JSON-RPC 1.0 和 2.0（部分）规范的 JSON-RPC 服务器。
+LuCI JSON-RPC 服务器提供多个相互独立的 API。
+因此，你**必须为每个导出的库使用不同的 URL**。
+假设你的 LuCI 安装可以通过 `/cgi-bin/luci` 访问，那么任何导出的库都可以通过 `/cgi-bin/luci/rpc/LIBRARY` 访问。
 
 
-## Authentication
-Most exported libraries will require a valid authentication to be called with.
-If you get an `HTTP 403 Forbidden` status code you are probably missing a valid authentication token.
-To get such a token you have to call the `login` method of the RPC-Library `auth`.
-Following our example from above this login function would be provided at `/cgi-bin/luci/rpc/auth`.
-The function accepts 2 parameters: `username` and `password` (of a valid user account on the host system) and returns an authentication token.
+## 认证
+大多数导出的库都需要有效的身份认证才能调用。
+如果你收到 `HTTP 403 Forbidden` 状态码，可能是缺少有效的身份认证令牌。
+要获取这样的令牌，你需要调用 RPC 库 `auth` 的 `login` 方法。
+按照上面的示例，该登录函数将位于 `/cgi-bin/luci/rpc/auth`。
+该函数接受 2 个参数：`username` 和 `password`（主机系统上有效用户账户的用户名和密码），并返回一个身份认证令牌。
 
-Example:
+示例：
 ```sh
 curl http://<hostname>/cgi-bin/luci/rpc/auth --data '
 {
@@ -36,26 +36,26 @@ curl http://<hostname>/cgi-bin/luci/rpc/auth --data '
 }'
 ```
 
-response:
+响应：
 ```json
 {"id":1,"result":"65e60c5a93b2f2c05e61681bf5e94b49","error":null}
 ```
 
-If you want to call any exported library which requires an authentication token you have to append it as a URL parameter auth to the RPC-Server URL.
-E.g. instead of calling `/cgi-bin/luci/rpc/LIBRARY` you should call `/cgi-bin/luci/rpc/LIBRARY?auth=TOKEN`.
+如果要调用任何需要身份认证令牌的导出库，你必须将其作为 URL 参数 `auth` 附加到 RPC 服务器 URL 后面。
+例如，不应调用 `/cgi-bin/luci/rpc/LIBRARY`，而应调用 `/cgi-bin/luci/rpc/LIBRARY?auth=TOKEN`。
 
-If your JSON-RPC client is Cookie-aware (like most browsers are) you will receive the authentication token also with a session cookie and probably don't have to append it to the RPC-Server URL.
+如果你的 JSON-RPC 客户端支持 Cookie（大多数浏览器都支持），你也会通过会话 Cookie 收到身份认证令牌，因此可能不需要将其附加到 RPC 服务器 URL 中。
 
 
-## Exported Libraries
+## 导出的库
 ### uci
-The UCI-Library `/rpc/uci` offers functionality to interact with the Universal Configuration Interface.
+UCI 库 `/rpc/uci` 提供与统一配置接口（Universal Configuration Interface）交互的功能。
 
-**Exported Functions:**
+**导出的函数：**
 
-See [LuCI API](LuCI.uci.html)
+参见 [LuCI API](LuCI.uci.html)
 
-Example:
+示例：
 ```sh
 curl http://<hostname>/cgi-bin/luci/rpc/uci?auth=yourtoken --data '
 {
@@ -65,13 +65,11 @@ curl http://<hostname>/cgi-bin/luci/rpc/uci?auth=yourtoken --data '
 ```
 
 ### fs
-The Filesystem library `/rpc/fs` offers functionality to interact with the filesystem on the host machine.
+文件系统库 `/rpc/fs` 提供与主机上的文件系统交互的功能。
 
-**Exported Functions:**
+**导出的函数：**
 
-See [fs API](LuCI.fs.html)
-
-
-**Note:** All functions are exported as they are except for `readfile` which encodes its return value in [Base64](https://en.wikipedia.org/wiki/Base64) and `writefile` which only accepts Base64 encoded data as second argument.
+参见 [fs API](LuCI.fs.html)
 
 
+**注意：** 所有函数都按原样导出，但 `readfile` 会将其返回值编码为 [Base64](https://en.wikipedia.org/wiki/Base64)，而 `writefile` 仅接受 Base64 编码的数据作为第二个参数。

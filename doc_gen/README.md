@@ -1,10 +1,10 @@
-# LuCI Documentation
+# LuCI 文档
 
-Start with the [LuCI Client side JavaScript APIs](LuCI.html)
-
-
+从 [LuCI 客户端 JavaScript API](LuCI.html) 开始
 
 
-## Historical
 
-The older [Lua API docs](../api/index.html) are available for historical reference.
+
+## 历史文档
+
+较旧的 [Lua API 文档](../api/index.html) 可供历史参考。

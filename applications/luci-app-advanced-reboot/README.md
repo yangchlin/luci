@@ -1,28 +1,28 @@
 # luci-app-advanced-reboot
 
-`luci-app-advanced-reboot` is a LuCI (web interface) application for OpenWrt that provides an easy way to reboot your router into an alternative firmware partition (for dual-partition devices) or perform other advanced reboot operations directly from the web UI.
+`luci-app-advanced-reboot` 是一个 OpenWrt 的 LuCI（Web 界面）应用，可让你方便地从 Web 界面将路由器重启到备用固件分区（适用于双分区设备），或执行其他高级重启操作。
 
-## Features
+## 功能
 
-- Detects supported dual-partition devices.
-- Displays current and alternative firmware details.
-- Allows rebooting into the alternative partition without using SSH.
-- Supports switching between OpenWrt and vendor firmware (if present).
+- 检测支持的双分区设备。
+- 显示当前固件和备用固件的详细信息。
+- 无需使用 SSH 即可重启到备用分区。
+- 支持在 OpenWrt 与厂商固件之间切换（如果存在）。
 
-## Installation
+## 安装
 
-You can install this package from the official OpenWrt package repositories or from the Melmac OpenWrt repository:
+你可以从 OpenWrt 官方软件包仓库或 Melmac OpenWrt 仓库安装此软件包：
 
 ```sh
 opkg update
 opkg install luci-app-advanced-reboot
 ```
 
-## Documentation
+## 文档
 
-Full documentation is available at:  
+完整文档位于：
 [https://docs.mossdef.org/luci-app-advanced-reboot/](https://docs.mossdef.org/luci-app-advanced-reboot/)
 
-## License
+## 许可证
 
-This project is licensed under the terms of the GNU General Public License v3.0 (GPL-3.0).
+本项目采用 GNU General Public License v3.0 (GPL-3.0) 许可证。

@@ -1,11 +1,8 @@
 # luci-app-attendedsysupgrade
 
-This app allows firmware upgrades of routers while keeping user installed packages.
-To do so the app sends a request to an *Atttended SysUpgrade server* which will
-respond with a custom image, containing all previously installed packages.
+此应用允许在升级路由器固件时保留用户已安装的软件包。
+为此，应用会向 *Attended SysUpgrade 服务器* 发送请求，服务器会返回一个包含所有先前已安装软件包的自定义镜像。
 
-The process takes per images between 30 seconds and 5 minutes, please be
-patient.
+根据镜像不同，该过程需要 30 秒到 5 分钟不等，请耐心等待。
 
-More information on the backend server and how to host one are available on the
-projects page: https://github.com/openwrt/asu
+有关后端服务器以及如何自行托管服务器的更多信息，请访问项目页面：https://github.com/openwrt/asu

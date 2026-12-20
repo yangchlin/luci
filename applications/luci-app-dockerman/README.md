@@ -1,104 +1,82 @@
 # Dockerman JS
 
-## Notice
+## 注意
 
-After dockerd _v27_, docker will **remove** the ability to listen on sockets of the form
+在 dockerd _v27_ 之后，docker 将 **移除** 监听以下形式套接字的能力：
 
-`xxx://x.x.x.x:2375` or `xxx://x.x.x.x:2376` (or `xxx://[2001:db8::1]:2375`)
+`xxx://x.x.x.x:2375` 或 `xxx://x.x.x.x:2376`（或 `xxx://[2001:db8::1]:2375`）
 
-unless you run the daemon with various `--tls*` flags. That is, dockerd will *refuse*
-to start unless it is configured to use TLS. See
-[here](https://docs.docker.com/engine/security/#docker-daemon-attack-surface)
-[here](https://docs.docker.com/engine/deprecated/#unauthenticated-tcp-connections)
-and [here](https://docs.docker.com/engine/security/protect-access/).
+除非你在启动守护进程时使用各种 `--tls*` 标志。也就是说，dockerd 将 *拒绝* 启动，除非将其配置为使用 TLS。参见：
+[这里](https://docs.docker.com/engine/security/#docker-daemon-attack-surface)
+[这里](https://docs.docker.com/engine/deprecated/#unauthenticated-tcp-connections)
+以及 [这里](https://docs.docker.com/engine/security/protect-access/)。
 
-ucode is not yet capable of TLS, so if you want dockerd to listen on a port,
-you have a few options.
+ucode 目前尚不支持 TLS，因此如果你想让 dockerd 监听某个端口，有几种选择。
 
-Issues opened in the luci repo regarding connection setup will go unanswered.
-DIY.
+在 luci 仓库中提交的关于连接设置的问题将不会得到回复。
+请自行解决。
 
-This implementation includes three methods to connect to the API. 
+此实现包含三种连接 API 的方法。
 
 
-# API Availability
+# API 可用性
 
 
-|                  | rpcd/CGI | (Proxy+)JS API | Controller |
+|                  | rpcd/CGI | (代理+)JS API | 控制器 |
 |------------------|----------|----------------|------------|
 | API              |    ✅    |        ✅      |      ✅    |
-| File Stream      |    ❌    |        ✅      |      ✅    |
-| Console Start    |    ✅    |        ❌      |      ❌    |
-| WS Console       |    ❌    |        ✅      |      ❌    |
-| Stream endpoints |    ❌    |        ✅      |      ✅    |
+| 文件流            |    ❌    |        ✅      |      ✅    |
+| 控制台启动        |    ✅    |        ❌      |      ❌    |
+| WS 控制台         |    ❌    |        ✅      |      ❌    |
+| 流式端点          |    ❌    |        ✅      |      ✅    |
 
-* Stream endpoints are docker API paths that continue to stream data, like logs
+* 流式端点（Stream endpoints）是持续传输数据的 docker API 路径，例如日志。
 
-Dockerman uses a combination of rpcd and ucode Controller so API, Console via
-ttyd and File Streaming operations are available. dockerd is configured by
-default to use `unix:///var/run/docker.sock`, and is secure this way.
+Dockerman 结合使用 rpcd 和 ucode 控制器，因此可以使用 API、通过 ttyd 使用控制台以及文件流操作。dockerd 默认配置为使用 `unix:///var/run/docker.sock`，这样是安全的。
 
 
-It is possible to configure dockerd to listen on e.g.:
+可以将 dockerd 配置为监听例如：
 
 `['unix:///var/run/docker.sock', 'tcp://0.0.0.0:2375']`
 
-when you have a Reverse Proxy configured and to open up the JS API.
+前提是你已配置反向代理，并且希望开放 JS API。
 
-## Reverse Proxy
+## 反向代理
 
-Use nginx or Caddy to proxy connections to dockerd which is configured with
-`--tls*` flags, or communicates directly with `unix:///var/run/docker.sock`,
-which adds the necessary `Access-Control-Allow-Origin: ...`
-headers for browser clients. You might even be able to run a
-docker container that does this. If you don't want to set a proxy up, use a
-[browser plugin](#browser-plug-in).
+使用 nginx 或 Caddy 将连接代理到使用 `--tls*` 标志配置的 dockerd，或者直接与 `unix:///var/run/docker.sock` 通信，并为浏览器客户端添加必要的 `Access-Control-Allow-Origin: ...` 头。你甚至可能可以运行一个执行此操作的 docker 容器。如果你不想设置代理，请使用 [浏览器插件](#浏览器插件)。
 
 https://github.com/lucaslorentz/caddy-docker-proxy
 https://github.com/Tecnativa/docker-socket-proxy
 
 ## LuCI
 
-Included is a ucode rpc API interface to talk with the docker socket, so all
-API calls are sent via rpcd, and appear as POST calls in your front end at e.g.
+包含一个 ucode rpc API 接口，用于与 docker 套接字通信，因此所有 API 调用都通过 rpcd 发送，并在前端中显示为 POST 调用，例如：
 
 http://192.168.1.1/cgi-bin/luci
 
 
-All calls to the docker API are authenticated with your session login.
+所有对 docker API 的调用都使用你的会话登录进行身份验证。
 
-### Controller
+### 控制器
 
-Included also is a ucode based controller to forward requests more directly to
-the docker API socket to avoid the rpc penalty, and stream file uploads and
-downloads. These are still authenticated with your session login. The methods
-to reach the controller API are defined in the menu JSON file. The controller
-API interface only exposes a limited subset of API methods.
+还包含一个基于 ucode 的控制器，用于更直接地将请求转发到 docker API 套接字，以避免 RPC 开销，并流式传输文件上传和下载。这些请求仍使用你的会话登录进行身份验证。访问控制器 API 的方法在菜单 JSON 文件中定义。控制器 API 接口只暴露了有限的一部分 API 方法。
 
 
 ## JS API
 
-A JS API is included in the front-end to connect to API endpoints, and it
-will detect how dockerd is configured. If dockerd is configured with any
+前端包含一个 JS API，用于连接 API 端点，并会检测 dockerd 的配置方式。如果 dockerd 配置了任意
 
-`xxx://x.x.x.x:2375` or `xxx://x.x.x.x:2376` (or `xxx://[2001:db8::1]:2375`)
+`xxx://x.x.x.x:2375` 或 `xxx://x.x.x.x:2376`（或 `xxx://[2001:db8::1]:2375`）
 
-the front end will attempt to connect using the JS API. More features are
-available with a more direct connection to the API (via Proxy or using 
-[browser plugin](#browser-plug-in)), like WebSockets to connect to container
-terminals. WebSocket connections are not currently available in LuCI, or the
-LuCI CGI proxy.
+前端将尝试使用 JS API 进行连接。通过代理或使用 [浏览器插件](#浏览器插件) 与 API 建立更直接的连接时，可以使用更多功能，例如使用 WebSocket 连接到容器终端。目前 LuCI 或 LuCI CGI 代理中不提供 WebSocket 连接。
 
-CGI's job is to parse the request, send the response and disconnect.
+CGI 的职责是解析请求、发送响应并断开连接。
 
 
-## Browser plug-in
+## 浏览器插件
 
-To avoid setting up a Proxy, and attempt to communicate directly with the API
-endpoint, whether or not configured with `-tls*` options, you can use a plug-in.
-One which overrides (the absence of) `Access-Control-Allow-Origin` CORS headers
-(dockerd does not add these headers).
-For example:
+为了避免设置代理并尝试直接与 API 端点通信（无论是否使用 `-tls*` 选项配置），你可以使用一个插件。该插件会覆盖（缺失的）`Access-Control-Allow-Origin` CORS 头（dockerd 不会添加这些头）。
+例如：
 
 https://addons.mozilla.org/en-US/firefox/addon/cors-everywhere/
 
@@ -109,15 +87,15 @@ https://addons.mozilla.org/en-US/firefox/addon/cors-unblock/
 https://addons.mozilla.org/en-US/firefox/addon/cross-domain-cors/
 
 
-The browser plug-in does not magically fix TLS problems when you have mTLS
-configured on dockerd (mutual CA based certificate authentication).
+浏览器插件无法神奇地解决在 dockerd 上配置了 mTLS（基于双向 CA 证书认证）时的 TLS 问题。
 
 
-# Architecture
+# 架构
 
-## High-Level Architecture
+## 高层架构
 
-### rpcd and controller
+### rpcd 和控制器
+
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │                         OpenWrt/LuCI                             │
@@ -185,9 +163,9 @@ configured on dockerd (mutual CA based certificate authentication).
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-## Request/Response Flow
+## 请求/响应流程
 
-### Container Export Flow
+### 容器导出流程
 
 ```
 Browser               Ucode Controller     Docker
@@ -219,7 +197,7 @@ Browser               Ucode Controller     Docker
 ```
 
 
-## Socket Connection Details
+## 套接字连接细节
 
 ```
 ┌──────────────────────────────────────┐
