@@ -18,6 +18,8 @@ const callSetServiceEnabled = rpc.declare({ object: 'tailscale', method: 'set_se
 const callGetFirewallStatus = rpc.declare({ object: 'tailscale', method: 'get_firewall_status' });
 let map;
 let lastDevicesStatus;
+let lastHealthMessage = '';
+let healthNotificationEl = null;
 
 // ui.addTimeLimitedNotification only exists since OpenWrt 24.10. Older
 // releases, 23.05 included, only have addNotification and would throw on every
@@ -53,6 +55,28 @@ function countPending(changes) {
 	for (const key in changes)
 		count += Array.isArray(changes[key]) ? changes[key].length : 1;
 	return count;
+}
+
+// Health warnings are transient: show each distinct message once and let the
+// banner fade out on its own. The status poller runs every 10 seconds, so
+// re-creating the banner whenever it is missing would make it reappear right
+// after it expired.
+function updateHealthNotification(health) {
+	const message = health ? _('Tailscale Health Check: %s').format(health) : '';
+
+	if (message === lastHealthMessage)
+		return;
+
+	lastHealthMessage = message;
+
+	if (healthNotificationEl && healthNotificationEl.parentNode)
+		healthNotificationEl.parentNode.removeChild(healthNotificationEl);
+	healthNotificationEl = null;
+
+	if (!message)
+		return;
+
+	healthNotificationEl = notifyTimed(null, [ E('p', { 'id': 'tailscale_health_notification' }, message) ], 5000, 'info');
 }
 
 // The ucode methods report business failures as { error: ... } in a *successful*
@@ -355,22 +379,7 @@ function renderStatus(status) {
 		return E('em', {}, _('Collecting data ...'));
 	}
 
-	const notificationId = 'tailscale_health_notification';
-	let notificationElement = document.getElementById(notificationId);
-	if (status.health != '') {
-		const message = _('Tailscale Health Check: %s').format(status.health);
-		if (notificationElement) {
-			notificationElement.textContent = message;
-		}
-		else {
-			let newNotificationContent = E('p', { 'id': notificationId }, message);
-			ui.addNotification(null, newNotificationContent, 'info');
-		}
-	}else{
-		try{
-			notificationElement.parentNode.parentNode.remove();
-		}catch(e){}
-	}
+	updateHealthNotification(status.health);
 
 	if (Object.keys(regionCodeMap).length === 0) {
 		initializeRegionMap();
@@ -978,8 +987,10 @@ return view.extend({
 		}).then(function () {
 			return ui.changes.apply(mode == '0');
 		});
-	},
+	}
 
-	handleSave: null,
-	handleReset: null
+	// handleSave and handleReset are inherited from the base view class: the
+	// footer renders Save and Reset buttons whenever these handlers are defined.
+	// They used to be overridden with null here, which left Save & Apply as the
+	// only button on the page.
 });
