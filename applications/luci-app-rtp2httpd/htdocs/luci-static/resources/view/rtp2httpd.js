@@ -462,11 +462,11 @@ return view.extend({
     };
 
     o = s.taboption("basic", form.ListValue, "verbose", _("Logging level"));
-    o.value("0", "Fatal");
-    o.value("1", "Error");
-    o.value("2", "Warn");
-    o.value("3", "Info");
-    o.value("4", "Debug");
+    o.value("0", _("Fatal"));
+    o.value("1", _("Error"));
+    o.value("2", _("Warn"));
+    o.value("3", _("Info"));
+    o.value("4", _("Debug"));
     o.default = "1";
     o.depends("use_config_file", "0");
 
